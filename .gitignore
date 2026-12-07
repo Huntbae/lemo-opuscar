@@ -12,3 +12,5 @@ engines/motion-canvas/dist/
 *.blend1
 dist/
 install.log
+engines/*/scenes/promo.spec.json
+engines/motion-canvas/src/scenes/promo.spec.json

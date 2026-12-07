@@ -60,6 +60,7 @@ def begin():
     ctx.duration = float(env.get("CV_DURATION", 5))
     ctx.quality = env.get("CV_QUALITY", "final")
     ctx.font_path = env.get("CV_FONT_PATH", "")
+    ctx.font_bold_path = env.get("CV_FONT_BOLD_PATH", "")
     ctx.frames_dir = args.frames_dir
     ctx.engine = args.engine
     ctx.samples = args.samples
@@ -212,12 +213,13 @@ def key(obj, frame, *paths):
         obj.keyframe_insert(data_path=p, frame=frame)
 
 
-def load_font(ctx):
-    """`cv font`로 지정한 글꼴을 불러온다. 없으면 멈춘다(임의 대체 금지).
+def load_font(ctx, bold=False):
+    """`cv font`로 지정한 글꼴을 불러온다. 없으면 멈춘다(임의 대체 금지). bold는 굵은 글꼴 파일.
     사용 예: text_obj.data.font = cv.load_font(ctx)"""
     if not ctx.font_path or not os.path.exists(ctx.font_path):
         raise SystemExit("글꼴이 지정되지 않았습니다. `cv font <ttf/otf 경로>`로 지정한 뒤 다시 렌더하십시오.")
-    return bpy.data.fonts.load(ctx.font_path)
+    path = ctx.font_bold_path if (bold and ctx.font_bold_path and os.path.exists(ctx.font_bold_path)) else ctx.font_path
+    return bpy.data.fonts.load(path, check_existing=True)
 
 
 # --------------------------------------------------------------------------- 렌더
@@ -252,6 +254,7 @@ def _use_cycles(ctx):
     cy.use_denoising = True
     cy.use_adaptive_sampling = True
     cy.max_bounces = 4
+    scene.render.use_persistent_data = True  # 프레임마다 장면을 다시 올리지 않아 애니메이션 렌더가 빨라진다
     device = os.environ.get("CV_CYCLES_DEVICE", "auto").upper()
     if device != "CPU":
         # GPU가 있으면 쓴다(애플 실리콘은 METAL). 없으면 조용히 CPU로 남는다.

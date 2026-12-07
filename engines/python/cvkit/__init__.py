@@ -229,9 +229,9 @@ class Frame:
             x += sp
         self.image.paste(layer, mask=ImageChops.multiply(mask, lines))
 
-    def text(self, s: str, at: Point, size: float = 40, color=palette.ink, anchor: str = "mm"):
-        """글자. 글꼴은 `cv font <파일>`로 지정한 것만 쓴다(임의 대체 금지)."""
-        font = self.movie._font(size)
+    def text(self, s: str, at: Point, size: float = 40, color=palette.ink, anchor: str = "mm", bold: bool = False):
+        """글자. 글꼴은 `cv font <파일>`로 지정한 것만 쓴다(임의 대체 금지). bold는 굵은 글꼴 파일을 쓴다."""
+        font = self.movie._font(size, bold)
         self.draw.text(self._px(at), s, font=font, fill=hex_rgb(color), anchor=anchor)
 
     # -- 내부
@@ -362,11 +362,14 @@ class Movie:
         v = np.clip(arr * 255, 0, 255).astype(np.uint8)
         return Image.merge("RGB", (Image.fromarray(v),) * 3)
 
-    def _font(self, size: float) -> ImageFont.FreeTypeFont:
+    def _font(self, size: float, bold: bool = False) -> ImageFont.FreeTypeFont:
         path = os.environ.get("CV_FONT_PATH", "")
+        bold_path = os.environ.get("CV_FONT_BOLD_PATH", "")
+        if bold and bold_path and Path(bold_path).exists():
+            path = bold_path
         if not path or not Path(path).exists():
             sys.exit("글꼴이 지정되지 않았습니다. 다른 글꼴로 대신 그리지 않습니다.\n  cv font <ttf/otf 경로> --family \"글꼴 이름\"  으로 지정한 뒤 다시 렌더하십시오.")
         px = max(1, int(round(size * self._unit)))
-        if px not in self._font_cache:
-            self._font_cache[px] = ImageFont.truetype(path, px)
-        return self._font_cache[px]
+        if (path, px) not in self._font_cache:
+            self._font_cache[(path, px)] = ImageFont.truetype(path, px)
+        return self._font_cache[(path, px)]

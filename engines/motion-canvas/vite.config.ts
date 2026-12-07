@@ -12,8 +12,9 @@ function cvFont(): Plugin {
   return {
     name: 'cv-font',
     configureServer(server) {
-      server.middlewares.use('/__cv_font', (_req, res) => {
-        const file = env.CV_FONT_PATH;
+      server.middlewares.use('/__cv_font', (req, res) => {
+        // /__cv_font 는 본문 글꼴, /__cv_font?bold 는 굵은 글꼴
+        const file = (req.url || '').includes('bold') ? env.CV_FONT_BOLD_PATH || env.CV_FONT_PATH : env.CV_FONT_PATH;
         if (!file || !fs.existsSync(file)) {
           res.statusCode = 404;
           res.end('font not configured');
@@ -34,6 +35,8 @@ export default defineConfig({
       scene: env.CV_SCENE || 'paper_plane',
       duration: Number(env.CV_DURATION || 5),
       fontFamily: env.CV_FONT_PATH ? env.CV_FONT_FAMILY || 'CVFont' : '',
+      fontBoldFamily: env.CV_FONT_PATH ? (env.CV_FONT_BOLD_PATH ? env.CV_FONT_BOLD_FAMILY || 'CVFontBold' : env.CV_FONT_FAMILY || 'CVFont') : '',
+      hasBold: Boolean(env.CV_FONT_BOLD_PATH),
     }),
   },
 });

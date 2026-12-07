@@ -171,6 +171,7 @@ async function render(engineArg, sceneArg, opt) {
     CV_SCENE: scene, CV_WIDTH: String(s.width), CV_HEIGHT: String(s.height), CV_FPS: String(s.fps),
     CV_DURATION: String(s.duration), CV_OUT: out, CV_FFMPEG: ffmpeg, CV_DRAFT: opt.draft ? '1' : '',
     CV_FONT_PATH: s.font.path || '', CV_FONT_FAMILY: s.font.family || '',
+    CV_FONT_BOLD_PATH: s.font.boldPath || '', CV_FONT_BOLD_FAMILY: s.font.boldFamily || '',
     CV_QUALITY: opt.quality || (opt.draft ? 'draft' : 'final'),
     CV_KEEP_FRAMES: opt['keep-frames'] ? '1' : '',
   };
@@ -239,6 +240,7 @@ async function still(engineArg, sceneArg, opt) {
     ...process.env,
     CV_SCENE: scene, CV_WIDTH: String(s.width), CV_HEIGHT: String(s.height), CV_FPS: String(s.fps), CV_DURATION: String(s.duration),
     CV_OUT: out, CV_FFMPEG: ffmpeg || '', CV_STILL_T: String(t), CV_FONT_PATH: s.font.path || '', CV_FONT_FAMILY: s.font.family || '',
+    CV_FONT_BOLD_PATH: s.font.boldPath || '', CV_FONT_BOLD_FAMILY: s.font.boldFamily || '',
     CV_QUALITY: opt.quality || (opt.draft ? 'draft' : 'final'),
   };
   if (engine === 'python') {
@@ -269,6 +271,120 @@ async function still(engineArg, sceneArg, opt) {
   }
   if (!fs.existsSync(out)) throw new Error(`이미지가 만들어지지 않았습니다: ${out}`);
   console.log(`[${LABEL[engine]}] ${scene}  t=${t}초 → ${path.relative(process.cwd(), out)}`);
+  return out;
+}
+
+// ------------------------------------------------------------------ promo
+/**
+ * 홍보영상 만들기: 내용 파일 하나로 네 엔진의 홍보영상을 차례로 만든다.
+ *   1) 내용 파일 → 설계도(promo.spec.json)   2) 엔진별 그래픽 렌더   3) 현장 영상을 영상 창 자리에 얹기   4) 2x2 비교 영상
+ */
+async function promo(contentArg, opt) {
+  if (!contentArg) throw new Error('사용법: cv promo <내용.json> [--only python,mc,three,blender] [--draft] [--preset 이름] [--out-dir 폴더]');
+  const content = path.resolve(contentArg);
+  if (!fs.existsSync(content)) throw new Error(`내용 파일이 없습니다: ${content}`);
+  const cfg = loadConfig();
+  if (!cfg.font.path || !fs.existsSync(cfg.font.path)) throw new Error('글꼴이 지정되지 않았습니다. 다른 글꼴로 대신 쓰지 않습니다. `cv font <파일>`로 먼저 지정하십시오.');
+  const py = venvPython();
+  if (!py) throw new Error('파이썬 가상환경이 없습니다. `cv setup --only python`을 실행하십시오.');
+  const ffmpeg = findFfmpeg();
+  const only = opt.only ? String(opt.only).split(',').map(engineName) : ENGINES;
+  const base = path.basename(content).replace(/\.json$/i, '');
+  const outDir = path.resolve(typeof opt['out-dir'] === 'string' ? opt['out-dir'] : path.join(path.dirname(content), 'out'));
+  fs.mkdirSync(outDir, { recursive: true });
+  if (!opt.fps) opt.fps = 24;
+  const s0 = resolveSettings(opt);
+
+  // 1) 설계도
+  const specFiles = [
+    path.join(SCENE_DIR.python, 'promo.spec.json'), path.join(SCENE_DIR.mc, 'promo.spec.json'),
+    path.join(SCENE_DIR.three, 'promo.spec.json'), path.join(SCENE_DIR.blender, 'promo.spec.json'),
+  ];
+  const bargs = [path.join(ROOT, 'tools', 'promo_build.py'), content, '--font', cfg.font.path, '--aspect', String(s0.width / s0.height)];
+  if (cfg.font.boldPath) bargs.push('--font-bold', cfg.font.boldPath);
+  for (const f of specFiles) bargs.push('--out', f);
+  console.log('\n[설계도] 내용 파일 → 화면 요소 목록');
+  await run(py, bargs);
+  const spec = JSON.parse(fs.readFileSync(specFiles[0], 'utf8'));
+  if (spec.missing_glyphs.length) console.log(`  주의: 지정 글꼴에 없는 글자가 있습니다 → ${spec.missing_glyphs.join(' ')}`);
+  for (const c of spec.clips) {
+    c.path = path.resolve(path.dirname(content), c.file);
+    if (!fs.existsSync(c.path)) throw new Error(`현장 영상 파일이 없습니다: ${c.path}`);
+  }
+
+  // 2) 엔진별 렌더 → 3) 현장 영상 얹기 (엔진은 차례로 하나씩)
+  const results = {};
+  for (const e of only) {
+    try {
+      const raw = await render(e, 'promo', { ...opt, duration: spec.duration, out: path.join(ROOT, 'out', e, `promo_${base}${opt.draft ? '.draft' : ''}.mp4`), audio: undefined });
+      const s = resolveSettings({ ...opt, duration: spec.duration });
+      const final = path.join(outDir, `${base}_${e}${opt.draft ? '_초안' : ''}.mp4`);
+      const even = (v) => Math.round(v / 2) * 2;
+      const inputs = ['-i', raw];
+      const chains = [];
+      let last = '0:v';
+      spec.clips.forEach((c, i) => {
+        inputs.push('-ss', String(c.start), '-t', String(c.dur), '-i', c.path);
+        const w = even(c.w * s.width), h = even(c.h * s.height), x = Math.round(c.x * s.width), y = Math.round(c.y * s.height);
+        const fd = Math.min(0.25, c.dur / 4);
+        chains.push(`[${i + 1}:v]fps=${s.fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=yuva420p,fade=t=in:st=0:d=${fd}:alpha=1,fade=t=out:st=${(c.dur - fd).toFixed(3)}:d=${fd}:alpha=1,setpts=PTS-STARTPTS+${c.t0}/TB[c${i}]`);
+        chains.push(`[${last}][c${i}]overlay=${x}:${y}:enable='between(t,${c.t0},${(c.t0 + c.dur).toFixed(3)})':eof_action=pass[o${i}]`);
+        last = `o${i}`;
+      });
+      if (spec.clips.length) {
+        await run(ffmpeg, ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', chains.join(';'), '-map', `[${last}]`, '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', final]);
+      } else fs.copyFileSync(raw, final);
+      console.log(`  현장 영상 ${spec.clips.length}개 구간 합성 → ${final}`);
+      results[e] = final;
+    } catch (err) {
+      results[e] = null;
+      console.log(`  실패(${LABEL[e]}): ${err.message}`);
+    }
+  }
+
+  // 4) 네 엔진이 모두 되면 2x2 비교 영상
+  const done = ENGINES.filter((e) => results[e]);
+  if (done.length === 4) {
+    const grid = path.join(outDir, `${base}_4방식_비교${opt.draft ? '_초안' : ''}.mp4`);
+    const cw = 960, ch = 540;
+    const parts = ENGINES.map((e, i) => `[${i}:v]scale=${cw - 4}:${ch - 4}:force_original_aspect_ratio=decrease,pad=${cw}:${ch}:(ow-iw)/2:(oh-ih)/2:white[v${i}]`);
+    await run(ffmpeg, ['-y', '-loglevel', 'error', ...ENGINES.flatMap((e) => ['-i', results[e]]), '-filter_complex', `${parts.join(';')};[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0:shortest=1[v]`, '-map', '[v]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', grid]);
+    results.grid = grid;
+  }
+  console.log(`\n홍보영상 결과 (${spec.duration}초)`);
+  for (const e of only) console.log(`  ${results[e] ? '완료' : '실패'}  ${LABEL[e]}${results[e] ? '  ' + results[e] : ''}`);
+  if (results.grid) console.log(`  비교  ${results.grid}`);
+  if (only.some((e) => !results[e])) process.exitCode = 1;
+  return results;
+}
+
+// ------------------------------------------------------------------ caption
+/** 영상 아래쪽 가운데에 자막 띠를 얹는다. 글꼴은 `cv font`로 지정한 것(또는 --font 로 준 파일)만 쓴다. */
+async function caption(video, opt) {
+  if (!video || typeof opt.text !== 'string') throw new Error('사용법: cv caption <영상> --text "제목" [--sub "설명"] [--out 파일] [--font 파일] [--font-bold 파일]');
+  const src = path.resolve(video);
+  if (!fs.existsSync(src)) throw new Error(`영상이 없습니다: ${src}`);
+  const py = venvPython();
+  if (!py) throw new Error('자막에는 파이썬 가상환경이 필요합니다. `cv setup --only python`을 먼저 실행하십시오.');
+  const font = typeof opt.font === 'string' ? path.resolve(opt.font) : loadConfig().font.path;
+  if (!font || !fs.existsSync(font)) throw new Error('글꼴이 지정되지 않았습니다. 다른 글꼴로 대신 쓰지 않습니다. `cv font <파일>` 또는 --font <파일> 로 지정하십시오.');
+  const ffmpeg = findFfmpeg();
+  const info = spawnSync(ffmpeg, ['-hide_banner', '-i', src], { encoding: 'utf8' }).stderr || '';
+  const m = /Video:.*?[, ](\d{2,5})x(\d{2,5})/.exec(info);
+  if (!m) throw new Error('영상 크기를 읽지 못했습니다.');
+  const H = Number(m[2]);
+  const png = path.join(os.tmpdir(), `cv-caption-${process.pid}.png`);
+  const args = [path.join(ROOT, 'tools', 'caption.py'), '--height', String(H), '--text', opt.text, '--font', font, '--out', png];
+  if (typeof opt.sub === 'string') args.push('--sub', opt.sub);
+  if (typeof opt['font-bold'] === 'string') args.push('--font-bold', path.resolve(opt['font-bold']));
+  await run(py, args);
+  const out = path.resolve(typeof opt.out === 'string' ? opt.out : src);
+  const tmp = out + '.cap.mp4';
+  // 아래에서 화면 높이의 6%만큼 띄워 가운데에 놓는다. 오디오가 있으면 그대로 둔다.
+  await run(ffmpeg, ['-y', '-loglevel', 'error', '-i', src, '-i', png, '-filter_complex', `[0:v][1:v]overlay=(W-w)/2:H-h-H*0.06[v]`, '-map', '[v]', '-map', '0:a?', '-c:a', 'copy', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', tmp]);
+  fs.renameSync(tmp, out);
+  fs.rmSync(png, { force: true });
+  console.log(`자막 → ${path.relative(process.cwd(), out)}`);
   return out;
 }
 
@@ -408,6 +524,8 @@ const HELP = `code-video-4way — 코드로 영상을 만드는 4가지 방식(P
   cv still <엔진> [장면] --t 2.5   그 시각의 한 장만 PNG로 (확인용, 가장 빠름)
   cv all [장면] [옵션]              4개 엔진을 차례로 렌더
   cv compare [장면] [--draft] [--grid]  비교 영상 (세로 띠 4개, --grid 는 2x2)
+  cv promo <내용.json> [--only 엔진들] [--draft]   홍보영상: 내용 파일 하나로 네 엔진 영상 + 현장 영상 합성
+  cv caption <영상> --text "제목" [--sub "설명"]   영상 아래에 자막 띠 얹기
   cv preview <mc|three> [장면]      실시간 미리보기
   cv new <엔진> <이름>              템플릿에서 새 장면 만들기
   cv font [파일] [--family 이름]    글자용 글꼴 지정(이 컴퓨터에만 저장) / --clear
@@ -432,6 +550,8 @@ async function main() {
     case 'render': if (!pos[0]) throw new Error('사용법: cv render <엔진> [장면]'); await render(pos[0], pos[1], opt); break;
     case 'still': if (!pos[0]) throw new Error('사용법: cv still <엔진> [장면] --t 초'); await still(pos[0], pos[1], opt); break;
     case 'all': { const r = await renderAll(pos[0], opt); if (Object.values(r).some((v) => !v)) process.exitCode = 1; break; }
+    case 'promo': await promo(pos[0], opt); break;
+    case 'caption': await caption(pos[0], opt); break;
     case 'compare': await compare(pos[0], opt); break;
     case 'preview': await preview(pos[0], pos[1]); break;
     case 'new': newScene(pos[0], pos[1], opt); break;

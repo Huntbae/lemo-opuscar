@@ -39,11 +39,16 @@ function readJson(p) {
 export function loadConfig() {
   const base = readJson(path.join(ROOT, 'cv.config.json')) || {};
   const local = readJson(path.join(ROOT, 'cv.config.local.json')) || {};
-  return {
-    width: 1280, height: 720, fps: 30, duration: 5,
-    ...base, ...local,
-    font: { path: null, family: null, ...(base.font || {}), ...(local.font || {}) },
-  };
+  const font = { path: null, family: null, boldPath: null, boldFamily: null, ...(base.font || {}), ...(local.font || {}) };
+  // 굵은 글꼴을 따로 지정하지 않았으면 같은 폴더의 한 단계 굵은 파일(…050 → …070)을 찾아 쓴다.
+  if (font.path && !font.boldPath) {
+    const guess = font.path.replace(/050(\.[a-z0-9]+)$/i, '070$1');
+    if (guess !== font.path && fs.existsSync(guess)) {
+      font.boldPath = guess;
+      font.boldFamily = (font.family || '').replace(/050$/, '070') || null;
+    }
+  }
+  return { width: 1280, height: 720, fps: 30, duration: 5, ...base, ...local, font };
 }
 export function saveLocalConfig(patch) {
   const p = path.join(ROOT, 'cv.config.local.json');
@@ -236,5 +241,7 @@ export function renderEnv() {
     out: e.CV_OUT || path.join(ROOT, 'out', 'out.mp4'),
     fontPath: e.CV_FONT_PATH || '',
     fontFamily: e.CV_FONT_FAMILY || '',
+    fontBoldPath: e.CV_FONT_BOLD_PATH || '',
+    fontBoldFamily: e.CV_FONT_BOLD_FAMILY || '',
   };
 }

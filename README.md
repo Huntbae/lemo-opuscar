@@ -145,3 +145,18 @@ Blender Cycles 초안 약 200초(640x360, 15fps). GPU가 있는 컴퓨터에서�
 
 이 킷은 아래 도구를 **설치해서 부를 뿐** 저장소에 포함하지 않습니다. 각 도구의 사용 조건은 해당 프로젝트를 따릅니다.
 Pillow · numpy · matplotlib, Motion Canvas, Vite, three.js, puppeteer, Blender, ffmpeg.
+
+## 홍보영상 틀 (`cv promo`)
+
+내용 파일(JSON) 하나로 같은 홍보영상을 네 엔진으로 만듭니다. 회사가 바뀌면 내용 파일과 현장 영상만 바꿉니다.
+
+```bash
+cv promo <내용.json>                    # 네 엔진 + 2x2 비교 영상 → <내용 파일 폴더>/out/
+cv promo <내용.json> --only python,mc   # 일부 엔진만
+cv promo <내용.json> --draft            # 초안(해상도 절반, 15fps)
+```
+
+- 구성: 여는 화면 → 도입 전(현장 영상) → 공정 흐름 → 도입 후(현장 영상) → 성과 지표 → 닫는 화면. 구간마다 아래에 국문 자막이 들어갑니다.
+- 글자는 `cv font`로 지정한 글꼴만 씁니다. 굵은 글꼴은 같은 폴더의 `…070` 파일을 자동으로 찾거나 `cv.config.local.json`의 `font.boldPath`로 지정합니다.
+- 현장 영상은 엔진이 그린 "영상 창" 자리에 ffmpeg로 얹습니다. 내용 파일의 `clips`에 파일·시작 시각·길이를 적습니다(경로는 내용 파일 기준).
+- 내용 파일 형식은 `tools/promo_build.py` 맨 위 설명과 `docs/promo-content.example.json`을 참고하십시오.

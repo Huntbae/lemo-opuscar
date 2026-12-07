@@ -13,6 +13,7 @@ const cfg = {
   duration: Number(q.get('d') || 5),
   capture: q.get('capture') === '1',
   fontFamily: q.get('font') || '',
+  fontBoldFamily: q.get('fontb') || q.get('font') || '',
 };
 
 const cv = (window.__cv = { state: 'loading', error: '' });
@@ -21,6 +22,11 @@ try {
     const face = new FontFace(cfg.fontFamily, 'url(/__cv_font)');
     await face.load();
     document.fonts.add(face);
+    if (q.get('fontb')) {
+      const bold = new FontFace(cfg.fontBoldFamily, 'url(/__cv_font?bold)');
+      await bold.load();
+      document.fonts.add(bold);
+    }
   }
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: cfg.capture });
   renderer.setPixelRatio(1);

@@ -1,0 +1,31 @@
+{
+  "company": "(주)샘플기업",
+  "program": "2026년 로봇 실증사업(예시)",
+  "title": "샘플 부품 검사 및 적재 자동화공정",
+  "intro_sub": "2000년 설립 · 어느 도시 · 부품 전문기업",
+  "intro_caption": "오래 부품을 만들어 온 샘플기업의 이야기입니다.",
+  "before": {
+    "headline": "사람 손에 의존하던 공정",
+    "bullets": ["무거운 상자를 사람이 반복해서 옮김", "눈으로 보는 검사와 손으로 하는 적재", "실수로 인한 불량 유출 위험"],
+    "caption": "지금까지는 무거운 상자를 사람이 옮기고 눈으로 검사해 왔습니다.",
+    "clips": [{"file": "before.mp4", "start": 1, "dur": 4.5, "label": "상자 반복 이송"}, {"file": "before.mp4", "start": 8, "dur": 4.5, "label": "수작업 투입과 검사"}]
+  },
+  "flow": {"headline": "투입부터 적재까지, 하나의 자동화 라인", "steps": ["소재 투입", "피더 정렬", "비전 검사", "로봇 적재"], "note": "협동로봇 2대 적용", "caption": "이제 투입부터 검사와 적재까지 하나의 라인으로 잇습니다."},
+  "after": {
+    "headline": "로봇이 함께 일하는 공정",
+    "bullets": ["피더가 부품을 자동으로 정렬해 공급", "비전으로 전수 검사", "협동로봇 2대가 상자를 적재"],
+    "caption": "피더가 정렬하고 비전이 검사하고 협동로봇이 적재합니다.",
+    "clips": [{"file": "after.mp4", "start": 0, "dur": 3, "label": "피더 자동 정렬"}, {"file": "after.mp4", "start": 5, "dur": 4, "label": "비전 전수 검사"}, {"file": "after.mp4", "start": 10, "dur": 2.5, "label": "협동로봇 적재"}]
+  },
+  "kpi": {
+    "headline": "기대 성과",
+    "items": [
+      {"label": "생산성 향상", "value": 33.3, "decimals": 1, "prefix": "+", "detail": "도입 전 3,600 · 도입 후 4,800", "accent": "blue"},
+      {"label": "불량률 감소", "value": 57, "prefix": "-", "detail": "0.35% 에서 0.15% 로", "accent": "orange"},
+      {"label": "원가 절감", "value": 74.9, "decimals": 1, "prefix": "-", "detail": "계획 기준", "accent": "blue"}
+    ],
+    "footnote": "* 계획서 기준 목표값이며 실증 결과에 따라 달라질 수 있습니다.",
+    "caption": "생산성은 높이고 불량과 원가는 낮춥니다."
+  },
+  "closing": {"line": "제조 현장의 다음 단계를 로봇과 함께", "credits": ["수요기업 (주)샘플기업 · 공급기업 (주)샘플로봇", "총괄주관 샘플협회"], "caption": "샘플기업이 로봇과 함께 만들어 갑니다."}
+}

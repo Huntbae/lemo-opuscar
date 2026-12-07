@@ -17,7 +17,7 @@ const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; char
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   let file;
-  if (url.pathname === '/__cv_font') file = s.fontPath || '';
+  if (url.pathname === '/__cv_font') file = (url.searchParams.has('bold') ? s.fontBoldPath || s.fontPath : s.fontPath) || '';
   else if (url.pathname.startsWith('/vendor/three/')) file = path.join(threeDir, url.pathname.slice('/vendor/three/'.length));
   else file = path.join(here, url.pathname === '/' ? 'index.html' : url.pathname);
   // 서버 폴더 밖으로 나가는 경로는 막는다.
@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
 const serve = process.argv.includes('--serve');
 await new Promise(r => server.listen(serve ? Number(process.env.CV_PORT || 5177) : 0, '127.0.0.1', r));
 const {port} = server.address();
-const query = `scene=${encodeURIComponent(s.scene)}&w=${s.width}&h=${s.height}&fps=${s.fps}&d=${s.duration}${s.fontPath ? `&font=${encodeURIComponent(s.fontFamily || 'CVFont')}` : ''}`;
+const query = `scene=${encodeURIComponent(s.scene)}&w=${s.width}&h=${s.height}&fps=${s.fps}&d=${s.duration}${s.fontPath ? `&font=${encodeURIComponent(s.fontFamily || 'CVFont')}` : ''}${s.fontPath && s.fontBoldPath ? `&fontb=${encodeURIComponent(s.fontBoldFamily || 'CVFontBold')}` : ''}`;
 
 if (serve) {
   console.log(`미리보기: http://127.0.0.1:${port}/?${query}\n(마우스로 끌면 시점이 돌아갑니다. 끝내려면 Ctrl+C)`);
