@@ -26,7 +26,10 @@ export function fontFamily(bold = false): string {
   if (!CV.fontFamily) {
     throw new Error('글꼴이 지정되지 않았습니다. `cv font <ttf/otf 경로>`로 지정한 뒤 다시 렌더하십시오.');
   }
-  return bold ? CV.fontBoldFamily : CV.fontFamily;
+  // CSS에서는 숫자로 시작하거나 빈칸이 있는 글꼴 이름(예: 210 구름고딕 050)을 따옴표로 감싸야 한다.
+  // 감싸지 않으면 브라우저가 이름을 무시하고 다른 글꼴로 바꿔 그린다.
+  const name = bold ? CV.fontBoldFamily : CV.fontFamily;
+  return `"${name.replace(/["\\]/g, '\\$&')}"`;
 }
 
 /** project.ts가 시작할 때 한 번 불러 글꼴을 브라우저에 등록한다. */
