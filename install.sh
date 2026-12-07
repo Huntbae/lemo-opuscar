@@ -85,11 +85,17 @@ SETUP_ARGS=()
 node "$ROOT/tools/cv.mjs" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"}  # 빈 배열도 안전하게(bash 3.2)
 
 say "cv 명령 연결"
-mkdir -p "$HOME/.local/bin"
-ln -sf "$ROOT/bin/cv" "$HOME/.local/bin/cv"
+LINK_DIR="$HOME/.local/bin"
+# 맥은 Homebrew의 bin 폴더가 이미 PATH에 있으므로 거기에 연결한다(셸 설정을 건드리지 않는다).
+if [ "$OS" = "Darwin" ] && have brew; then
+  BREW_BIN="$(brew --prefix)/bin"
+  if [ -w "$BREW_BIN" ] && { [ ! -e "$BREW_BIN/cv" ] || [ -L "$BREW_BIN/cv" ]; }; then LINK_DIR="$BREW_BIN"; fi
+fi
+mkdir -p "$LINK_DIR"
+ln -sf "$ROOT/bin/cv" "$LINK_DIR/cv"
 case ":$PATH:" in
-  *":$HOME/.local/bin:"*) echo "cv 명령을 바로 쓸 수 있습니다." ;;
-  *) echo "~/.local/bin 이 PATH에 없습니다. 셸 설정 파일에 다음 줄을 추가하십시오:"; echo '  export PATH="$HOME/.local/bin:$PATH"'; echo "(추가 전에는 $ROOT/bin/cv 로 실행)" ;;
+  *":$LINK_DIR:"*) echo "cv 명령을 바로 쓸 수 있습니다. ($LINK_DIR/cv)" ;;
+  *) echo "$LINK_DIR 이 PATH에 없습니다. 셸 설정 파일에 다음 줄을 추가하십시오:"; echo "  export PATH=\"$LINK_DIR:\$PATH\""; echo "(추가 전에는 $ROOT/bin/cv 로 실행)" ;;
 esac
 
 if [ "$WITH_SKILL" = 1 ]; then

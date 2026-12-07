@@ -330,16 +330,26 @@ function findFont(query) {
   const code = `
 import sys, unicodedata, os
 from matplotlib import font_manager as fm
+from fontTools.ttLib import TTFont
 def norm(s): return "".join(unicodedata.normalize("NFC", s).casefold().split())
 q = norm(sys.argv[1])
 dirs = [os.path.expanduser("~/Library/Fonts"), "/Library/Fonts", os.path.expanduser("~/.fonts"), os.path.expanduser("~/.local/share/fonts")]
 files = set(fm.findSystemFonts(fontpaths=None)) | set(fm.findSystemFonts(fontpaths=[d for d in dirs if os.path.isdir(d)]))
 hits = []
 for f in files:
-    try: name = fm.FontProperties(fname=f).get_name()
-    except Exception: continue
-    if q in norm(name) or q in norm(os.path.basename(f)):
-        hits.append((0 if norm(name) == q else 1, 0 if f.lower().endswith(".ttf") else 1, len(name), len(os.path.basename(f)), name, f))
+    names = []
+    try:
+        font = TTFont(f, lazy=True, fontNumber=0)
+        for rec in font["name"].names:          # 한글·영문 이름을 모두 본다
+            if rec.nameID in (1, 4, 16):
+                try: names.append(rec.toUnicode())
+                except Exception: pass
+        font.close()
+    except Exception:
+        continue
+    for name in names:
+        if q in norm(name):
+            hits.append((0 if norm(name) == q else 1, 0 if f.lower().endswith(".ttf") else 1, len(name), len(os.path.basename(f)), name, f))
 if hits:
     hits.sort()
     print(hits[0][4]); print(hits[0][5])
