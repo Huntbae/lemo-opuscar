@@ -1,0 +1,13 @@
+{
+  "name": "cv-threejs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "serve": "node render.mjs --serve"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# 어느 폴더에서 불러도 동작하는 실행 래퍼
+SELF="$0"
+while [ -L "$SELF" ]; do
+  LINK="$(readlink "$SELF")"
+  case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac
+done
+DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+exec node "$DIR/tools/cv.mjs" "$@"

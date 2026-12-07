@@ -1,0 +1,389 @@
+#!/usr/bin/env node
+// code-video-4way 통합 명령줄 도구
+//   cv doctor | setup | render | all | compare | preview | new | font | skill
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  ROOT, ENGINES, PRESETS, IS_WIN, IS_MAC, IS_LINUX, PY_DIR, VENV_DIR,
+  engineName, loadConfig, saveLocalConfig, which, versionOf, venvPython, findSystemPython,
+  findFfmpeg, findChrome, findBlender, run, npmCmd, encodeSequence, muxAudio,
+} from './lib.mjs';
+
+const LABEL = { python: 'Python', mc: 'Motion Canvas', three: 'Three.js', blender: 'Blender' };
+const SCENE_EXT = { python: '.py', mc: '.tsx', three: '.js', blender: '.py' };
+const SCENE_DIR = {
+  python: path.join(ROOT, 'engines', 'python', 'scenes'),
+  mc: path.join(ROOT, 'engines', 'motion-canvas', 'src', 'scenes'),
+  three: path.join(ROOT, 'engines', 'threejs', 'scenes'),
+  blender: path.join(ROOT, 'engines', 'blender', 'scenes'),
+};
+
+function parseArgs(argv) {
+  const pos = [];
+  const opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const [k, v] = a.slice(2).split('=');
+      if (v !== undefined) opt[k] = v;
+      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--') && !BOOL_FLAGS.has(k)) opt[k] = argv[++i];
+      else opt[k] = true;
+    } else pos.push(a);
+  }
+  return { pos, opt };
+}
+const BOOL_FLAGS = new Set(['draft', 'with-manim', 'force', 'help', 'keep-frames', 'clear', 'grid']);
+
+function ok(s) { console.log(`  [OK]   ${s}`); }
+function warn(s) { console.log(`  [주의] ${s}`); }
+function bad(s) { console.log(`  [없음] ${s}`); }
+
+// ------------------------------------------------------------------ doctor
+function doctor() {
+  const status = {};
+  console.log('\n공통');
+  const nodeMajor = Number(process.versions.node.split('.')[0]);
+  nodeMajor >= 18 ? ok(`Node ${process.versions.node}`) : bad(`Node ${process.versions.node} (18 이상 필요)`);
+  const ff = findFfmpeg();
+  ff ? ok(`ffmpeg: ${ff}`) : bad('ffmpeg (설치 스크립트를 실행하거나 `cv setup --only python`으로 내장본 확보)');
+  const cfg = loadConfig();
+  if (cfg.font.path) fs.existsSync(cfg.font.path) ? ok(`글꼴: ${cfg.font.family || ''} ${cfg.font.path}`) : bad(`글꼴 파일 없음: ${cfg.font.path}`);
+  else warn('글꼴 미지정 — 글자를 넣는 장면은 `cv font <파일>` 지정 후 사용 (샘플 장면은 글자 없음)');
+
+  console.log('\n1. Python');
+  const sysPy = findSystemPython();
+  sysPy ? ok(`시스템 Python ${sysPy.version} (${sysPy.cmd})`) : bad('Python 3.10 이상');
+  const vpy = venvPython();
+  let pyDeps = false;
+  if (vpy) {
+    const r = spawnSync(vpy, ['-c', 'import PIL, numpy, matplotlib; print(PIL.__version__, numpy.__version__, matplotlib.__version__)'], { encoding: 'utf8' });
+    pyDeps = r.status === 0;
+    pyDeps ? ok(`가상환경 패키지 Pillow/numpy/matplotlib ${r.stdout.trim()}`) : bad('가상환경 패키지 (cv setup --only python)');
+    const m = spawnSync(vpy, ['-c', 'import manim; print(manim.__version__)'], { encoding: 'utf8' });
+    m.status === 0 ? ok(`Manim ${m.stdout.trim()} (선택)`) : warn('Manim 미설치 (선택 사항: cv setup --only python --with-manim)');
+  } else bad('가상환경 engines/python/.venv (cv setup --only python)');
+  status.python = Boolean(vpy && pyDeps && ff);
+
+  const nm = (p) => fs.existsSync(path.join(ROOT, 'node_modules', p));
+  const chrome = findChrome();
+  const pptr = nm('puppeteer');
+  const browserOk = pptr && (chrome || fs.existsSync(path.join(os.homedir(), '.cache', 'puppeteer')));
+
+  console.log('\n2. Motion Canvas');
+  nm('@motion-canvas/core') ? ok('@motion-canvas/core, 2d, ui, vite-plugin') : bad('npm 패키지 (cv setup --only mc)');
+  pptr ? ok('puppeteer') : bad('puppeteer (cv setup)');
+  chrome ? ok(`브라우저: ${chrome}`) : browserOk ? ok('브라우저: puppeteer 내장 Chrome') : bad('Chrome (설치하거나 `npx puppeteer browsers install chrome`)');
+  status.mc = Boolean(nm('@motion-canvas/core') && browserOk && ff);
+
+  console.log('\n3. Three.js');
+  nm('three') ? ok('three') : bad('npm 패키지 (cv setup --only three)');
+  status.three = Boolean(nm('three') && browserOk && ff);
+  if (status.three) ok('브라우저·ffmpeg 공용 항목 충족');
+
+  console.log('\n4. Blender');
+  const bl = findBlender();
+  if (bl) {
+    const v = versionOf(bl, ['--version']);
+    ok(`${v || 'Blender'}: ${bl}`);
+  } else {
+    bad(IS_MAC ? 'Blender (brew install --cask blender)' : IS_WIN ? 'Blender (winget install BlenderFoundation.Blender)' : 'Blender (blender.org 압축본을 ~/ 또는 /opt 에 풀거나 CV_BLENDER 지정)');
+  }
+  status.blender = Boolean(bl && ff);
+
+  console.log('\n요약');
+  for (const e of ENGINES) console.log(`  ${status[e] ? '사용 가능' : '준비 필요'}  ${LABEL[e]}`);
+  console.log('');
+  return status;
+}
+
+// ------------------------------------------------------------------ setup
+async function setup(opt) {
+  const only = opt.only ? String(opt.only).split(',').map(engineName) : ENGINES;
+  if (only.includes('python')) {
+    console.log('\n[Python] 가상환경과 패키지 설치');
+    const sysPy = findSystemPython();
+    if (!sysPy) throw new Error('Python 3.10 이상이 필요합니다. 설치 스크립트(install.sh / install.ps1)를 먼저 실행하십시오.');
+    if (!venvPython()) await run(sysPy.cmd, ['-m', 'venv', VENV_DIR]);
+    const py = venvPython();
+    await run(py, ['-m', 'pip', 'install', '--quiet', '--upgrade', 'pip']);
+    await run(py, ['-m', 'pip', 'install', '--quiet', '-r', path.join(PY_DIR, 'requirements.txt')]);
+    if (opt['with-manim']) {
+      console.log('[Python] Manim 설치(선택)');
+      await run(py, ['-m', 'pip', 'install', '--quiet', '-r', path.join(PY_DIR, 'requirements-manim.txt')]);
+    }
+  }
+  if (only.includes('mc') || only.includes('three')) {
+    console.log('\n[Node] Motion Canvas · Three.js · puppeteer 설치');
+    const env = { ...process.env };
+    // 시스템 Chrome이 있으면 puppeteer용 브라우저(약 150MB)를 또 받지 않는다.
+    if (findChrome() && !env.PUPPETEER_SKIP_DOWNLOAD) env.PUPPETEER_SKIP_DOWNLOAD = '1';
+    await run(npmCmd(), ['install', '--no-audit', '--no-fund'], { cwd: ROOT, env, shell: IS_WIN });
+  }
+  if (only.includes('blender') && !findBlender()) {
+    console.log('\n[Blender] 실행 파일을 찾지 못했습니다. Blender는 용량이 커서 setup이 자동으로 받지 않습니다.');
+    console.log(IS_MAC ? '  brew install --cask blender' : IS_WIN ? '  winget install BlenderFoundation.Blender' : '  ./install.sh --blender-tarball   (blender.org 공식 압축본을 ~/opt 에 설치)');
+  }
+  doctor();
+}
+
+// ------------------------------------------------------------------ render
+function resolveSettings(opt) {
+  const cfg = loadConfig();
+  let { width, height, fps, duration } = cfg;
+  if (opt.preset) {
+    const p = PRESETS[opt.preset];
+    if (!p) throw new Error(`알 수 없는 preset: ${opt.preset} (${Object.keys(PRESETS).join(' | ')})`);
+    ({ width, height } = p);
+  }
+  if (opt.size) {
+    const m = /^(\d+)x(\d+)$/i.exec(opt.size);
+    if (!m) throw new Error('--size 는 1280x720 형식으로 적습니다.');
+    width = Number(m[1]); height = Number(m[2]);
+  }
+  if (opt.fps) fps = Number(opt.fps);
+  if (opt.duration) duration = Number(opt.duration);
+  if (opt.draft) { // 초안: 해상도 절반, 15fps
+    width = Math.round(width / 4) * 2; height = Math.round(height / 4) * 2; fps = Math.min(fps, 15);
+  }
+  return { width, height, fps, duration, font: cfg.font };
+}
+
+function sceneFile(engine, scene) {
+  return path.join(SCENE_DIR[engine], scene + SCENE_EXT[engine]);
+}
+
+async function render(engineArg, sceneArg, opt) {
+  const engine = engineName(engineArg);
+  const scene = sceneArg || 'paper_plane';
+  if (!fs.existsSync(sceneFile(engine, scene))) {
+    const have = fs.readdirSync(SCENE_DIR[engine]).filter((f) => f.endsWith(SCENE_EXT[engine]) && !f.startsWith('_')).map((f) => f.slice(0, -SCENE_EXT[engine].length));
+    throw new Error(`${LABEL[engine]} 장면 '${scene}' 이(가) 없습니다. 있는 장면: ${have.join(', ') || '(없음)'}`);
+  }
+  const s = resolveSettings(opt);
+  const out = path.resolve(opt.out || path.join(ROOT, 'out', engine, `${scene}${opt.draft ? '.draft' : ''}.mp4`));
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const ffmpeg = findFfmpeg();
+  if (!ffmpeg) throw new Error('ffmpeg를 찾지 못했습니다. `cv doctor`로 확인하십시오.');
+  const env = {
+    ...process.env,
+    CV_SCENE: scene, CV_WIDTH: String(s.width), CV_HEIGHT: String(s.height), CV_FPS: String(s.fps),
+    CV_DURATION: String(s.duration), CV_OUT: out, CV_FFMPEG: ffmpeg, CV_DRAFT: opt.draft ? '1' : '',
+    CV_FONT_PATH: s.font.path || '', CV_FONT_FAMILY: s.font.family || '',
+    CV_QUALITY: opt.quality || (opt.draft ? 'draft' : 'final'),
+    CV_KEEP_FRAMES: opt['keep-frames'] ? '1' : '',
+  };
+  const t0 = Date.now();
+  console.log(`\n[${LABEL[engine]}] ${scene}  ${s.width}x${s.height} @${s.fps}fps  ${s.duration}초${opt.draft ? '  (초안)' : ''}`);
+
+  if (engine === 'python') {
+    const py = venvPython();
+    if (!py) throw new Error('파이썬 가상환경이 없습니다. `cv setup --only python`을 실행하십시오.');
+    await run(py, [sceneFile(engine, scene)], { cwd: PY_DIR, env: { ...env, PYTHONPATH: PY_DIR + path.delimiter + (process.env.PYTHONPATH || '') } });
+  } else if (engine === 'mc') {
+    await run(process.execPath, [path.join(ROOT, 'engines', 'motion-canvas', 'render.mjs')], { cwd: path.join(ROOT, 'engines', 'motion-canvas'), env });
+  } else if (engine === 'three') {
+    await run(process.execPath, [path.join(ROOT, 'engines', 'threejs', 'render.mjs')], { cwd: path.join(ROOT, 'engines', 'threejs'), env });
+  } else if (engine === 'blender') {
+    const bl = findBlender();
+    if (!bl) throw new Error('Blender 실행 파일을 찾지 못했습니다. `cv doctor`를 확인하십시오.');
+    const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-blender-'));
+    const args = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', sceneFile(engine, scene), '--', '--frames-dir', frames];
+    if (opt.engine) args.push('--engine', String(opt.engine));
+    if (opt.samples) args.push('--samples', String(opt.samples));
+    await run(bl, args, { cwd: path.join(ROOT, 'engines', 'blender'), env });
+    await encodeSequence({ pattern: path.join(frames, '%04d.png'), fps: s.fps, out, startNumber: 1 });
+    if (!opt['keep-frames']) fs.rmSync(frames, { recursive: true, force: true });
+    else console.log(`  프레임 보관: ${frames}`);
+  }
+  if (opt.audio) await muxAudio({ video: out, audio: path.resolve(String(opt.audio)), out });
+  if (!fs.existsSync(out) || fs.statSync(out).size === 0) throw new Error(`출력 파일이 만들어지지 않았습니다: ${out}`);
+  console.log(`  완료 ${((Date.now() - t0) / 1000).toFixed(1)}초 → ${path.relative(process.cwd(), out)}`);
+  return out;
+}
+
+async function renderAll(sceneArg, opt) {
+  // 무거운 작업을 겹치지 않도록 엔진을 차례로 하나씩 돌린다.
+  const results = {};
+  for (const e of ENGINES) {
+    try { results[e] = await render(e, sceneArg, { ...opt, out: undefined }); }
+    catch (err) { results[e] = null; console.log(`  실패: ${err.message}`); }
+  }
+  console.log('\n결과');
+  for (const e of ENGINES) console.log(`  ${results[e] ? '완료' : '실패'}  ${LABEL[e]}${results[e] ? '  ' + path.relative(process.cwd(), results[e]) : ''}`);
+  return results;
+}
+
+// ------------------------------------------------------------------ still
+/** 지정한 시각의 한 장을 PNG로 뽑는다. 장면을 고친 뒤 눈으로 확인하는 가장 빠른 방법. */
+async function still(engineArg, sceneArg, opt) {
+  const engine = engineName(engineArg);
+  const scene = sceneArg || 'paper_plane';
+  if (!fs.existsSync(sceneFile(engine, scene))) throw new Error(`${LABEL[engine]} 장면 '${scene}' 이(가) 없습니다.`);
+  const s = resolveSettings(opt);
+  const t = Math.max(0, Math.min(s.duration, Number(opt.t ?? s.duration / 2)));
+  const out = path.resolve(opt.out || path.join(ROOT, 'out', engine, `${scene}_t${t.toFixed(2)}.png`));
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const ffmpeg = findFfmpeg();
+  const env = {
+    ...process.env,
+    CV_SCENE: scene, CV_WIDTH: String(s.width), CV_HEIGHT: String(s.height), CV_FPS: String(s.fps), CV_DURATION: String(s.duration),
+    CV_OUT: out, CV_FFMPEG: ffmpeg || '', CV_STILL_T: String(t), CV_FONT_PATH: s.font.path || '', CV_FONT_FAMILY: s.font.family || '',
+    CV_QUALITY: opt.quality || (opt.draft ? 'draft' : 'final'),
+  };
+  if (engine === 'python') {
+    const py = venvPython();
+    if (!py) throw new Error('파이썬 가상환경이 없습니다. `cv setup --only python`을 실행하십시오.');
+    await run(py, [sceneFile(engine, scene)], { cwd: PY_DIR, env: { ...env, PYTHONPATH: PY_DIR + path.delimiter + (process.env.PYTHONPATH || '') } });
+  } else if (engine === 'three') {
+    await run(process.execPath, [path.join(ROOT, 'engines', 'threejs', 'render.mjs')], { cwd: path.join(ROOT, 'engines', 'threejs'), env });
+  } else if (engine === 'blender') {
+    const bl = findBlender();
+    if (!bl) throw new Error('Blender 실행 파일을 찾지 못했습니다. `cv doctor`를 확인하십시오.');
+    const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-blender-'));
+    const frame = Math.min(Math.round(s.duration * s.fps), Math.round(t * s.fps) + 1);
+    const args = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', sceneFile(engine, scene), '--', '--frames-dir', frames, '--still', String(frame)];
+    if (opt.engine) args.push('--engine', String(opt.engine));
+    if (opt.samples) args.push('--samples', String(opt.samples));
+    const benv = { ...env }; delete benv.CV_STILL_T;
+    await run(bl, args, { cwd: path.join(ROOT, 'engines', 'blender'), env: benv });
+    fs.copyFileSync(path.join(frames, `${String(frame).padStart(4, '0')}.png`), out);
+    fs.rmSync(frames, { recursive: true, force: true });
+  } else {
+    // Motion Canvas는 영상 전체를 렌더한 뒤 해당 시각의 장면을 잘라 낸다.
+    const tmp = path.join(os.tmpdir(), `cv-mc-still-${process.pid}.mp4`);
+    const menv = { ...env, CV_OUT: tmp }; delete menv.CV_STILL_T;
+    await run(process.execPath, [path.join(ROOT, 'engines', 'motion-canvas', 'render.mjs')], { cwd: path.join(ROOT, 'engines', 'motion-canvas'), env: menv });
+    await run(ffmpeg, ['-y', '-loglevel', 'error', '-ss', String(t), '-i', tmp, '-frames:v', '1', out]);
+    fs.rmSync(tmp, { force: true });
+  }
+  if (!fs.existsSync(out)) throw new Error(`이미지가 만들어지지 않았습니다: ${out}`);
+  console.log(`[${LABEL[engine]}] ${scene}  t=${t}초 → ${path.relative(process.cwd(), out)}`);
+  return out;
+}
+
+// ------------------------------------------------------------------ compare
+async function compare(sceneArg, opt) {
+  const scene = sceneArg || 'paper_plane';
+  const suffix = opt.draft ? '.draft' : '';
+  const inputs = ENGINES.map((e) => path.join(ROOT, 'out', e, `${scene}${suffix}.mp4`));
+  const missing = inputs.filter((p) => !fs.existsSync(p));
+  if (missing.length) throw new Error(`먼저 4개 엔진을 모두 렌더하십시오(cv all ${scene}). 없는 파일: ${missing.map((m) => path.relative(ROOT, m)).join(', ')}`);
+  const ffmpeg = findFfmpeg();
+  const out = path.resolve(opt.out || path.join(ROOT, 'out', `compare_${scene}${opt.grid ? '_grid' : ''}${suffix}.mp4`));
+  const H = 720, W = 1280;
+  let filter;
+  if (opt.grid) {
+    // 2x2: 네 영상을 통째로 줄여 나란히 놓는다(위 왼쪽부터 Python · Motion Canvas / Three.js · Blender).
+    const parts = inputs.map((_, i) => `[${i}:v]scale=${W / 2 - 2}:${H / 2 - 2}:force_original_aspect_ratio=decrease,pad=${W / 2}:${H / 2}:(ow-iw)/2:(oh-ih)/2:white[v${i}]`);
+    filter = `${parts.join(';')};[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0[v]`;
+  } else {
+    // 세로 띠 4개: 각 영상에서 자기 자리(왼쪽부터 1/4씩)만 잘라 붙인다. 한 장면이 엔진마다 어떻게 달라지는지 한눈에 보인다.
+    const strip = W / 4;
+    const parts = inputs.map((_, i) => `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},crop=${strip - 2}:${H}:${strip * i + 1}:0,pad=${strip}:${H}:1:0:white[v${i}]`);
+    filter = `${parts.join(';')};[v0][v1][v2][v3]hstack=inputs=4[v]`;
+  }
+  const args = ['-y', '-loglevel', 'error', ...inputs.flatMap((p) => ['-i', p]), '-filter_complex', filter, '-map', '[v]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', out];
+  await run(ffmpeg, args);
+  console.log(`비교 영상 → ${path.relative(process.cwd(), out)}  (${opt.grid ? '위 왼쪽부터' : '왼쪽부터'} Python · Motion Canvas · Three.js · Blender)`);
+}
+
+// ------------------------------------------------------------------ preview
+async function preview(engineArg, sceneArg) {
+  const engine = engineName(engineArg);
+  const env = { ...process.env, CV_SCENE: sceneArg || 'paper_plane', CV_PREVIEW: '1' };
+  if (engine === 'mc') {
+    await run(npmCmd(), ['run', 'dev', '--workspace', 'engines/motion-canvas'], { cwd: ROOT, env, shell: IS_WIN });
+  } else if (engine === 'three') {
+    await run(process.execPath, [path.join(ROOT, 'engines', 'threejs', 'render.mjs'), '--serve'], { cwd: path.join(ROOT, 'engines', 'threejs'), env });
+  } else {
+    throw new Error('실시간 미리보기는 mc(편집기)와 three(브라우저)만 지원합니다. python·blender는 `cv render <엔진> --draft`로 확인하십시오.');
+  }
+}
+
+// ------------------------------------------------------------------ new
+function newScene(engineArg, name, opt) {
+  const engine = engineName(engineArg);
+  if (!name || !/^[a-z][a-z0-9_]*$/.test(name)) throw new Error('장면 이름은 영문 소문자·숫자·밑줄만 씁니다. 예: cv new python intro_card');
+  const src = path.join(SCENE_DIR[engine], '_template' + SCENE_EXT[engine]);
+  const dst = sceneFile(engine, name);
+  if (fs.existsSync(dst) && !opt.force) throw new Error(`이미 있습니다: ${path.relative(ROOT, dst)} (덮어쓰려면 --force)`);
+  fs.copyFileSync(src, dst);
+  console.log(`새 장면: ${path.relative(process.cwd(), dst)}\n렌더: cv render ${engine} ${name} --draft`);
+}
+
+// ------------------------------------------------------------------ font
+function font(file, opt) {
+  if (opt.clear) { saveLocalConfig({ font: { path: null, family: null } }); console.log('글꼴 설정을 지웠습니다.'); return; }
+  if (!file) {
+    const f = loadConfig().font;
+    console.log(f.path ? `현재 글꼴: ${f.family || '(이름 미지정)'}  ${f.path}` : '글꼴이 지정되어 있지 않습니다.  사용법: cv font <ttf/otf 경로> [--family "이름"]');
+    return;
+  }
+  const abs = path.resolve(file);
+  if (!fs.existsSync(abs)) throw new Error(`파일이 없습니다: ${abs}`);
+  const family = typeof opt.family === 'string' ? opt.family : path.basename(abs).replace(/\.(ttf|otf|ttc|woff2?)$/i, '');
+  saveLocalConfig({ font: { path: abs, family } });
+  console.log(`글꼴 지정: ${family}\n  ${abs}\n(cv.config.local.json 에 저장 — 이 컴퓨터에만 적용되고 git에는 올라가지 않습니다)`);
+}
+
+// ------------------------------------------------------------------ skill
+function skill(sub, opt) {
+  const src = path.join(ROOT, 'skill', 'code-video-4way');
+  if (sub === 'install') {
+    const target = path.resolve(typeof opt.target === 'string' ? opt.target : path.join(os.homedir(), '.claude', 'skills'), 'code-video-4way');
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.cpSync(src, target, { recursive: true });
+    // 스킬이 이 킷의 위치를 알 수 있도록 경로를 남긴다.
+    fs.writeFileSync(path.join(target, 'KIT_PATH'), ROOT + '\n');
+    console.log(`스킬 설치: ${target}\n킷 위치 기록: ${ROOT}`);
+  } else if (sub === 'path') {
+    console.log(src);
+  } else {
+    console.log('사용법: cv skill install [--target <skills 폴더>]   (기본: ~/.claude/skills)');
+  }
+}
+
+// ------------------------------------------------------------------ main
+const HELP = `code-video-4way — 코드로 영상을 만드는 4가지 방식(Python · Motion Canvas · Three.js · Blender)
+
+  cv doctor                         엔진별 준비 상태 점검
+  cv setup [--only python,mc,three,blender] [--with-manim]
+                                    파이썬 가상환경·npm 패키지 설치
+  cv render <엔진> [장면] [옵션]    영상 1편 렌더  (엔진: python | mc | three | blender)
+  cv still <엔진> [장면] --t 2.5   그 시각의 한 장만 PNG로 (확인용, 가장 빠름)
+  cv all [장면] [옵션]              4개 엔진을 차례로 렌더
+  cv compare [장면] [--draft] [--grid]  비교 영상 (세로 띠 4개, --grid 는 2x2)
+  cv preview <mc|three> [장면]      실시간 미리보기
+  cv new <엔진> <이름>              템플릿에서 새 장면 만들기
+  cv font [파일] [--family 이름]    글자용 글꼴 지정(이 컴퓨터에만 저장) / --clear
+  cv skill install [--target 폴더]  Claude 스킬로 설치
+
+렌더 옵션
+  --draft               초안(해상도 절반, 15fps, 저품질)
+  --preset <이름>       hd(1280x720) | landscape(1920x1080) | shorts(1080x1920) | square(1080x1080)
+  --size 1280x720       해상도 직접 지정      --fps 30      --duration 5
+  --out <파일>          출력 경로 (기본: out/<엔진>/<장면>.mp4)
+  --audio <파일>        오디오 얹기
+  --engine eevee|cycles Blender 렌더 엔진 (기본 auto)   --samples N   --keep-frames
+`;
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const { pos, opt } = parseArgs(rest);
+  switch (cmd) {
+    case 'doctor': doctor(); break;
+    case 'setup': await setup(opt); break;
+    case 'render': if (!pos[0]) throw new Error('사용법: cv render <엔진> [장면]'); await render(pos[0], pos[1], opt); break;
+    case 'still': if (!pos[0]) throw new Error('사용법: cv still <엔진> [장면] --t 초'); await still(pos[0], pos[1], opt); break;
+    case 'all': { const r = await renderAll(pos[0], opt); if (Object.values(r).some((v) => !v)) process.exitCode = 1; break; }
+    case 'compare': await compare(pos[0], opt); break;
+    case 'preview': await preview(pos[0], pos[1]); break;
+    case 'new': newScene(pos[0], pos[1], opt); break;
+    case 'font': font(pos[0], opt); break;
+    case 'skill': skill(pos[0], opt); break;
+    default: console.log(HELP);
+  }
+}
+main().catch((e) => { console.error(`\n오류: ${e.message}`); process.exit(1); });

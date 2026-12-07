@@ -1,0 +1,12 @@
+node_modules/
+out/
+.venv/
+__pycache__/
+*.pyc
+cv.config.local.json
+engines/motion-canvas/output/
+engines/motion-canvas/src/project.meta
+engines/motion-canvas/src/scenes/*.meta
+engines/motion-canvas/dist/
+.DS_Store
+*.blend1

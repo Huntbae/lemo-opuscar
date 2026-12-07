@@ -1,0 +1,17 @@
+{
+  "name": "code-video-4way",
+  "version": "1.0.0",
+  "private": true,
+  "description": "코드로 영상을 만드는 4가지 방식(Python, Motion Canvas, Three.js, Blender)을 한 번에 설치하고 같은 명령으로 렌더하는 킷",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "bin": { "cv": "tools/cv.mjs" },
+  "workspaces": ["engines/motion-canvas", "engines/threejs"],
+  "scripts": {
+    "doctor": "node tools/cv.mjs doctor",
+    "setup": "node tools/cv.mjs setup"
+  },
+  "dependencies": {
+    "puppeteer": "^24.0.0"
+  }
+}
