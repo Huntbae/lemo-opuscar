@@ -16,7 +16,7 @@ description: 코드만으로 영상·애니메이션을 만들 때 사용. Pytho
 4. 어디에도 없으면 받아서 설치한다.
 
 ```bash
-git clone https://github.com/Huntbae/code-video-4way.git ~/code-video-4way
+git clone -b code-video-4way https://github.com/Huntbae/lemo-opuscar.git ~/code-video-4way
 cd ~/code-video-4way && ./install.sh          # 윈도우: powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 

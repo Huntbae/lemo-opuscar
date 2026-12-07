@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/dist/install-code-video-4way.sh}"
 mkdir -p "$(dirname "$OUT")"
 cd "$ROOT"
-cp tools/installer-head.sh "$OUT"
+cp get.sh "$OUT"
 # 커밋된 내용만 담는다(node_modules · out · 가상환경 제외).
 git archive --format=tar.gz HEAD | base64 >> "$OUT"
 chmod +x "$OUT"

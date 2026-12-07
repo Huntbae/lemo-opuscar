@@ -23,21 +23,22 @@
 
 ### 한 번에 (macOS · Linux)
 
-킷 전체가 들어 있는 설치 파일 하나를 실행합니다. 압축 풀기부터 프로그램 설치, 스킬 설치, 시험 렌더까지 이어서 진행합니다.
+터미널에 아래 한 줄을 붙여 넣으면 킷 받기부터 프로그램 설치, 스킬 설치, 시험 렌더까지 이어서 진행합니다.
 
 ```bash
-bash install-code-video-4way.sh --font "글꼴 이름"
+curl -fsSL https://raw.githubusercontent.com/Huntbae/lemo-opuscar/code-video-4way/get.sh -o /tmp/cv-get.sh && bash /tmp/cv-get.sh --font "글꼴 이름"
 ```
 
-- 설치 파일은 저장소에서 `tools/make-installer.sh`로 만듭니다(`dist/install-code-video-4way.sh`).
 - `--font`는 컴퓨터에 설치된 글꼴을 이름으로 찾아 등록합니다(생략 가능).
-- GitHub CLI(`gh`)에 로그인되어 있으면 마지막에 **비공개 저장소**로 올립니다. 원하지 않으면 `--no-github`.
 - 그 밖의 옵션: `--no-blender` · `--no-test` · `--with-manim`
+- 인터넷 없이 옮길 때는 `tools/make-installer.sh`로 킷 전체가 들어 있는 단일 설치 파일(`dist/install-code-video-4way.sh`)을 만들어 `bash`로 실행합니다.
+
+> 이 킷은 현재 `Huntbae/lemo-opuscar` 저장소의 `code-video-4way` 브랜치에 있습니다(포크 본문과는 별개의 내용입니다).
 
 ### 저장소에서 (macOS · Linux)
 
 ```bash
-git clone https://github.com/Huntbae/code-video-4way.git ~/code-video-4way
+git clone -b code-video-4way https://github.com/Huntbae/lemo-opuscar.git ~/code-video-4way
 cd ~/code-video-4way
 ./install.sh --skill          # --skill: Claude 스킬로도 설치
 ```
@@ -49,7 +50,7 @@ cd ~/code-video-4way
 ### Windows
 
 ```powershell
-git clone https://github.com/Huntbae/code-video-4way.git $HOME\code-video-4way
+git clone -b code-video-4way https://github.com/Huntbae/lemo-opuscar.git $HOME\code-video-4way
 cd $HOME\code-video-4way
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Skill
 ```

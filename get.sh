@@ -1,17 +1,20 @@
 #!/bin/bash
 # code-video-4way 한 번에 설치 (macOS · Linux)
 #
-#   bash install-code-video-4way.sh [--font "글꼴 이름"] [--no-blender] [--no-github] [--no-test]
+#   curl -fsSL https://raw.githubusercontent.com/Huntbae/lemo-opuscar/code-video-4way/get.sh -o /tmp/cv-get.sh && bash /tmp/cv-get.sh [옵션]
+#   옵션: --font "글꼴 이름"  --no-blender  --no-test  --no-github  --with-manim
 #
-# 이 파일 하나에 킷 전체가 들어 있다. 실행하면 차례로:
-#   1) 킷을 ~/code-video-4way 에 푼다
+# 실행하면 차례로:
+#   1) 킷을 ~/code-video-4way 에 받는다(이 파일에 킷이 들어 있으면 풀고, 아니면 GitHub에서 받는다)
 #   2) 필요한 프로그램(Homebrew · Node · Python · ffmpeg · Blender)과 엔진별 패키지를 설치한다
 #   3) Claude 스킬을 설치하고 cv 명령을 연결한다
 #   4) 네 엔진으로 샘플을 시험 렌더하고 비교 영상을 연다
-#   5) GitHub CLI(gh)에 로그인되어 있으면 비공개 저장소로 올린다
+#   5) (킷이 들어 있는 설치 파일로 실행한 경우에만) gh 로그인 상태면 비공개 저장소로 올린다
 # 여러 번 실행해도 안전하다. 진행 기록은 ~/code-video-4way/install.log 에 남는다.
 set -u
 DEST="${CV_HOME:-$HOME/code-video-4way}"
+REPO_URL="${CV_REPO_URL:-https://github.com/Huntbae/lemo-opuscar.git}"
+REPO_BRANCH="${CV_REPO_BRANCH:-code-video-4way}"
 FONT=""; DO_GITHUB=1; DO_TEST=1; INSTALL_ARGS="--skill"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -19,41 +22,60 @@ while [ $# -gt 0 ]; do
     --no-github) DO_GITHUB=0 ;;
     --no-test) DO_TEST=0 ;;
     --no-blender|--with-manim|--blender-tarball) INSTALL_ARGS="$INSTALL_ARGS $1" ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "알 수 없는 옵션: $1"; exit 1 ;;
   esac
   shift
 done
 
-mkdir -p "$DEST" || { echo "폴더를 만들 수 없습니다: $DEST"; exit 1; }
-LOG="$DEST/install.log"
-exec > >(tee -a "$LOG") 2>&1
-T0=$(date +%s)
 step() { printf '\n\033[1m[%s] %s\033[0m\n' "$1" "$2"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+load_brew() {
+  for B in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if ! have brew && [ -x "$B" ]; then eval "$("$B" shellenv)"; fi
+  done
+}
+T0=$(date +%s)
 CV="$DEST/bin/cv"
 SUMMARY=""
 note() { SUMMARY="$SUMMARY
   - $*"; }
 
-step "1/5" "킷 풀기 → $DEST"
-if echo QQ== | base64 --decode >/dev/null 2>&1; then B64="base64 --decode"; else B64="base64 -D"; fi
-sed -n '/^__CV_PAYLOAD_BELOW__$/,$p' "$0" | sed '1d' | $B64 | tar -xz -C "$DEST" || { echo "킷을 풀지 못했습니다. 파일이 온전히 내려받아졌는지 확인하십시오."; exit 1; }
-chmod +x "$DEST/install.sh" "$DEST/bin/cv" "$DEST/tools/cv.mjs" 2>/dev/null
-
-step "2/5" "프로그램과 패키지 설치"
+# 맥: Homebrew가 있어야 나머지(git 포함)를 설치할 수 있으므로 가장 먼저 확인한다.
 if [ "$(uname -s)" = "Darwin" ]; then
-  for B in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-    if ! have brew && [ -x "$B" ]; then eval "$("$B" shellenv)"; fi
-  done
+  load_brew
   if ! have brew; then
     echo "Homebrew가 없어 먼저 설치합니다(맥 로그인 암호를 한 번 묻습니다)."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || { echo "Homebrew 설치에 실패했습니다."; exit 1; }
-    for B in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-      if ! have brew && [ -x "$B" ]; then eval "$("$B" shellenv)"; fi
-    done
+    load_brew
   fi
 fi
+
+# 이 파일 끝에 킷이 붙어 있는지 확인한다(붙어 있으면 풀고, 없으면 GitHub에서 받는다).
+EMBEDDED=0
+if [ -f "$0" ] && [ -n "$(sed -n '/^__CV_PAYLOAD_BELOW__$/,$p' "$0" | sed '1d' | head -c 16)" ]; then EMBEDDED=1; fi
+
+if [ "$EMBEDDED" = 1 ]; then
+  echo "[1/5] 킷 풀기 → $DEST"
+  mkdir -p "$DEST" || { echo "폴더를 만들 수 없습니다: $DEST"; exit 1; }
+  if echo QQ== | base64 --decode >/dev/null 2>&1; then B64="base64 --decode"; else B64="base64 -D"; fi
+  sed -n '/^__CV_PAYLOAD_BELOW__$/,$p' "$0" | sed '1d' | $B64 | tar -xz -C "$DEST" || { echo "킷을 풀지 못했습니다. 파일이 온전히 내려받아졌는지 확인하십시오."; exit 1; }
+else
+  echo "[1/5] 킷 받기 → $DEST  ($REPO_URL, $REPO_BRANCH)"
+  have git || { echo "git이 필요합니다. 설치한 뒤 다시 실행하십시오."; exit 1; }
+  if [ -d "$DEST/.git" ]; then
+    git -C "$DEST" pull --ff-only || echo "(최신 내용으로 갱신하지 못해 지금 있는 내용으로 계속합니다)"
+  elif [ -e "$DEST" ] && [ -n "$(ls -A "$DEST" 2>/dev/null)" ]; then
+    echo "$DEST 폴더에 다른 내용이 이미 있습니다. 폴더를 옮기거나 CV_HOME=<다른 경로> 로 실행하십시오."; exit 1
+  else
+    git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$DEST" || { echo "킷을 받지 못했습니다. 인터넷 연결과 저장소 주소를 확인하십시오."; exit 1; }
+  fi
+fi
+chmod +x "$DEST/install.sh" "$DEST/bin/cv" "$DEST/tools/cv.mjs" 2>/dev/null
+LOG="$DEST/install.log"
+exec > >(tee -a "$LOG") 2>&1
+
+step "2/5" "프로그램과 패키지 설치"
 # shellcheck disable=SC2086
 if ! bash "$DEST/install.sh" $INSTALL_ARGS; then
   echo
@@ -83,7 +105,10 @@ else
 fi
 
 step "5/5" "GitHub에 올리기"
-if [ "$DO_GITHUB" = 0 ]; then
+if [ "$EMBEDDED" = 0 ]; then
+  echo "GitHub에서 받은 킷이므로 올릴 것이 없습니다."
+  note "GitHub: $REPO_URL ($REPO_BRANCH 브랜치)"
+elif [ "$DO_GITHUB" = 0 ]; then
   echo "건너뜀(--no-github)."
 elif ! have gh || ! gh auth status >/dev/null 2>&1; then
   echo "GitHub CLI(gh)가 없거나 로그인되어 있지 않아 건너뜁니다."
