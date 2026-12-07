@@ -21,7 +21,20 @@
 
 ## 설치
 
-### macOS · Linux
+### 한 번에 (macOS · Linux)
+
+킷 전체가 들어 있는 설치 파일 하나를 실행합니다. 압축 풀기부터 프로그램 설치, 스킬 설치, 시험 렌더까지 이어서 진행합니다.
+
+```bash
+bash install-code-video-4way.sh --font "글꼴 이름"
+```
+
+- 설치 파일은 저장소에서 `tools/make-installer.sh`로 만듭니다(`dist/install-code-video-4way.sh`).
+- `--font`는 컴퓨터에 설치된 글꼴을 이름으로 찾아 등록합니다(생략 가능).
+- GitHub CLI(`gh`)에 로그인되어 있으면 마지막에 **비공개 저장소**로 올립니다. 원하지 않으면 `--no-github`.
+- 그 밖의 옵션: `--no-blender` · `--no-test` · `--with-manim`
+
+### 저장소에서 (macOS · Linux)
 
 ```bash
 git clone https://github.com/Huntbae/code-video-4way.git ~/code-video-4way
@@ -85,7 +98,8 @@ cv preview three intro3d                   # 실시간 미리보기 (mc, three)
 글자가 들어가는 장면은 **지정한 글꼴만** 씁니다. 지정하지 않은 상태에서 글자를 그리면 다른 글꼴로 대신하지 않고 멈춥니다.
 
 ```bash
-cv font "/경로/글꼴파일.ttf" --family "글꼴 이름"   # 이 컴퓨터에만 저장(cv.config.local.json, git 제외)
+cv font --find "글꼴 이름"                          # 설치된 글꼴에서 이름으로 찾아 지정
+cv font "/경로/글꼴파일.ttf" --family "글꼴 이름"   # 파일로 직접 지정 (cv.config.local.json 에 저장, git 제외)
 cv font                                            # 현재 설정 보기
 ```
 

@@ -68,7 +68,8 @@ Blender만 없으면 나머지 세 엔진으로 먼저 진행하고, Blender가 
 - **길이·해상도·fps를 코드에 박지 않는다.** `cv`가 넘겨주는 값(duration, width, height, fps)을 읽어 쓴다.
   위치는 화면 비율(0~1)이나 화면 크기에 대한 비로 적어 `--preset`이 바뀌어도 구도가 유지되게 한다.
 - **글꼴은 지정된 것만 쓴다.** 글자가 들어가는 장면은 `cv font`로 현재 글꼴을 확인한다. 지정되어 있지 않으면
-  다른 글꼴로 대신하지 말고 사용자에게 글꼴 파일을 요청한 뒤 `cv font <파일> --family "이름"`으로 등록한다.
+  다른 글꼴로 대신하지 말고, 사용자가 쓰는 글꼴 이름을 알면 `cv font --find "이름"`으로 설치된 글꼴에서 찾아 등록한다.
+  찾지 못하면 사용자에게 글꼴 파일을 요청한 뒤 `cv font <파일> --family "이름"`으로 등록한다.
   각 엔진의 글꼴 도구(`f.text`, `fontFamily()`, `cv.load_font`)는 글꼴이 없으면 일부러 오류를 낸다.
 - **무거운 렌더는 한 번에 하나씩.** 여러 엔진·여러 장면을 동시에 돌리지 않는다(`cv all`도 차례로 돈다).
   메모리가 넉넉하지 않은 컴퓨터에서 Blender·브라우저 렌더가 겹치면 스왑이 생긴다.
@@ -87,7 +88,7 @@ cv render <엔진> [장면] [--draft] [--preset hd|landscape|shorts|square] [--f
 cv all [장면] [--draft]                 네 엔진을 차례로
 cv compare [장면] [--draft] [--grid]    비교 영상(세로 띠 4개 / 2x2)
 cv preview <mc|three> [장면]            실시간 미리보기(사람이 직접 볼 때)
-cv font [파일] [--family 이름]          글자용 글꼴 확인·지정
+cv font [파일] [--family 이름]          글자용 글꼴 확인·지정   (cv font --find "이름": 설치된 글꼴에서 찾기)
 ```
 
 엔진 이름: `python` · `mc` · `three` · `blender`. 출력은 `out/<엔진>/<장면>.mp4`.

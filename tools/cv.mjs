@@ -192,7 +192,16 @@ async function render(engineArg, sceneArg, opt) {
     const args = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', sceneFile(engine, scene), '--', '--frames-dir', frames];
     if (opt.engine) args.push('--engine', String(opt.engine));
     if (opt.samples) args.push('--samples', String(opt.samples));
-    await run(bl, args, { cwd: path.join(ROOT, 'engines', 'blender'), env });
+    try {
+      await run(bl, args, { cwd: path.join(ROOT, 'engines', 'blender'), env });
+    } catch (e) {
+      if (opt.engine) throw e;
+      // 엔진을 지정하지 않았는데 실패하면(예: GPU 방식 EEVEE를 쓸 수 없는 환경) Cycles로 한 번 더 시도한다.
+      console.log('  기본 엔진으로 렌더하지 못해 Cycles로 다시 시도합니다.');
+      fs.rmSync(frames, { recursive: true, force: true });
+      fs.mkdirSync(frames, { recursive: true });
+      await run(bl, [...args, '--engine', 'cycles'], { cwd: path.join(ROOT, 'engines', 'blender'), env });
+    }
     await encodeSequence({ pattern: path.join(frames, '%04d.png'), fps: s.fps, out, startNumber: 1 });
     if (!opt['keep-frames']) fs.rmSync(frames, { recursive: true, force: true });
     else console.log(`  프레임 보관: ${frames}`);
@@ -314,7 +323,41 @@ function newScene(engineArg, name, opt) {
 }
 
 // ------------------------------------------------------------------ font
+/** 컴퓨터에 설치된 글꼴 가운데 이름이 맞는 것을 찾아 등록한다(파이썬 가상환경의 matplotlib 사용). */
+function findFont(query) {
+  const py = venvPython();
+  if (!py) throw new Error('글꼴 찾기에는 파이썬 가상환경이 필요합니다. `cv setup --only python`을 먼저 실행하십시오.');
+  const code = `
+import sys, unicodedata, os
+from matplotlib import font_manager as fm
+def norm(s): return "".join(unicodedata.normalize("NFC", s).casefold().split())
+q = norm(sys.argv[1])
+dirs = [os.path.expanduser("~/Library/Fonts"), "/Library/Fonts", os.path.expanduser("~/.fonts"), os.path.expanduser("~/.local/share/fonts")]
+files = set(fm.findSystemFonts(fontpaths=None)) | set(fm.findSystemFonts(fontpaths=[d for d in dirs if os.path.isdir(d)]))
+hits = []
+for f in files:
+    try: name = fm.FontProperties(fname=f).get_name()
+    except Exception: continue
+    if q in norm(name) or q in norm(os.path.basename(f)):
+        hits.append((0 if norm(name) == q else 1, 0 if f.lower().endswith(".ttf") else 1, len(name), len(os.path.basename(f)), name, f))
+if hits:
+    hits.sort()
+    print(hits[0][4]); print(hits[0][5])
+`;
+  const r = spawnSync(py, ['-c', code, query], { encoding: 'utf8' });
+  const [family, file] = (r.stdout || '').split(/\r?\n/).filter(Boolean);
+  if (r.status !== 0 || !file) return null;
+  return { family, file };
+}
+
 function font(file, opt) {
+  if (typeof opt.find === 'string') {
+    const hit = findFont(opt.find);
+    if (!hit) { console.log(`이 컴퓨터에서 "${opt.find}" 글꼴을 찾지 못했습니다. 글꼴을 설치하거나 \`cv font <파일>\`로 직접 지정하십시오.`); process.exitCode = 2; return; }
+    saveLocalConfig({ font: { path: hit.file, family: hit.family } });
+    console.log(`글꼴 지정: ${hit.family}\n  ${hit.file}`);
+    return;
+  }
   if (opt.clear) { saveLocalConfig({ font: { path: null, family: null } }); console.log('글꼴 설정을 지웠습니다.'); return; }
   if (!file) {
     const f = loadConfig().font;
@@ -358,6 +401,7 @@ const HELP = `code-video-4way — 코드로 영상을 만드는 4가지 방식(P
   cv preview <mc|three> [장면]      실시간 미리보기
   cv new <엔진> <이름>              템플릿에서 새 장면 만들기
   cv font [파일] [--family 이름]    글자용 글꼴 지정(이 컴퓨터에만 저장) / --clear
+  cv font --find "글꼴 이름"        설치된 글꼴에서 이름으로 찾아 지정
   cv skill install [--target 폴더]  Claude 스킬로 설치
 
 렌더 옵션

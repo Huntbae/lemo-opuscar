@@ -127,7 +127,7 @@ export function findChrome() {
 }
 
 /** puppeteer로 브라우저를 띄운다. 시스템 Chrome 우선, 없으면 puppeteer가 내려받은 브라우저. */
-export async function launchBrowser({ width = 1280, height = 720, webgl = false } = {}) {
+export async function launchBrowser({ width = 1280, height = 720, webgl = false, gl: glOverride = '' } = {}) {
   let puppeteer;
   try {
     puppeteer = (await import('puppeteer')).default;
@@ -140,7 +140,7 @@ export async function launchBrowser({ width = 1280, height = 720, webgl = false 
   if (webgl) {
     args.push('--ignore-gpu-blocklist');
     // GPU가 없는 리눅스(서버·클라우드)는 소프트웨어 렌더러를 쓴다. 맥·윈도우는 기본 GPU 경로.
-    const gl = process.env.CV_GL || (IS_LINUX ? 'swiftshader' : '');
+    const gl = glOverride || process.env.CV_GL || (IS_LINUX ? 'swiftshader' : '');
     if (gl === 'swiftshader') args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
     else if (gl) args.push(`--use-angle=${gl}`);
   }

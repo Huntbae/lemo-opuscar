@@ -32,6 +32,9 @@ python_ok() { have python3 && python3 -c 'import sys; sys.exit(0 if sys.version_
 OS="$(uname -s)"
 if [ "$OS" = "Darwin" ]; then
   say "macOS: Homebrew로 필요한 프로그램 확인"
+  for B in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if ! have brew && [ -x "$B" ]; then eval "$("$B" shellenv)"; fi
+  done
   if ! have brew; then
     echo "Homebrew가 없습니다. 아래 명령으로 먼저 설치한 뒤 이 스크립트를 다시 실행하십시오."
     echo '  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
@@ -79,7 +82,7 @@ fi
 say "엔진별 패키지 설치 (cv setup)"
 SETUP_ARGS=()
 [ "$WITH_MANIM" = 1 ] && SETUP_ARGS+=(--with-manim)
-node "$ROOT/tools/cv.mjs" setup "${SETUP_ARGS[@]}"
+node "$ROOT/tools/cv.mjs" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"}  # 빈 배열도 안전하게(bash 3.2)
 
 say "cv 명령 연결"
 mkdir -p "$HOME/.local/bin"

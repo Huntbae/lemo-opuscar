@@ -38,12 +38,19 @@ if (serve) {
   let browser;
   let exitCode = 0;
   try {
-    browser = await launchBrowser({width: s.width, height: s.height, webgl: true});
-    const page = await browser.newPage();
-    page.on('pageerror', e => console.error('  [브라우저 오류]', e.message));
-    await page.goto(`http://127.0.0.1:${port}/?${query}&capture=1`, {waitUntil: 'load', timeout: 120000});
-    await page.waitForFunction(() => window.__cv && window.__cv.state !== 'loading', {timeout: 120000});
-    const st = await page.evaluate(() => ({state: window.__cv.state, error: window.__cv.error}));
+    // 먼저 기본 방식(GPU)으로 열고, WebGL을 만들지 못하면 소프트웨어 렌더러로 한 번 더 연다.
+    let page, st;
+    for (const gl of ['', 'swiftshader']) {
+      browser = await launchBrowser({width: s.width, height: s.height, webgl: true, gl});
+      page = await browser.newPage();
+      page.on('pageerror', e => console.error('  [브라우저 오류]', e.message));
+      await page.goto(`http://127.0.0.1:${port}/?${query}&capture=1`, {waitUntil: 'load', timeout: 120000});
+      await page.waitForFunction(() => window.__cv && window.__cv.state !== 'loading', {timeout: 120000});
+      st = await page.evaluate(() => ({state: window.__cv.state, error: window.__cv.error}));
+      if (st.state === 'ready' || gl === 'swiftshader' || !/webgl|context/i.test(st.error)) break;
+      console.log('  GPU로 WebGL을 열지 못해 소프트웨어 렌더러로 다시 시도합니다.');
+      await browser.close().catch(() => {});
+    }
     if (st.state !== 'ready') throw new Error(st.error || '장면을 불러오지 못했습니다.');
     const gl = await page.evaluate(() => { const c = document.querySelector('canvas'); const g = c.getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
     console.log(`  WebGL: ${gl}`);

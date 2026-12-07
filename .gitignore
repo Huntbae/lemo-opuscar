@@ -10,3 +10,5 @@ engines/motion-canvas/src/scenes/*.meta
 engines/motion-canvas/dist/
 .DS_Store
 *.blend1
+dist/
+install.log
