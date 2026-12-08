@@ -84,7 +84,7 @@ def check_glyphs():
                 walk(x)
         elif isinstance(v, dict):
             for k, x in v.items():
-                if k != "file":
+                if k not in ("file", "pronounce"):
                     walk(x)
 
     walk(C)
@@ -147,10 +147,21 @@ def auto_dur(sec, base):
     return round(max(base, sum(speak_time(s) for s in captions_of(sec)) + 0.5), 2)
 
 
+NARRATION = []  # 낭독 원고: 자막 한 줄이 한 문장. 음성 합성과 음성 배치(tools/promo_voice.py · promo_audio.py)가 읽는다.
+
+
+def spoken(s):
+    """자막을 소리 내어 읽을 글로 바꾼다. 내용 파일의 "pronounce": {"13kg": "십삼 킬로그램"} 처럼 적은 것만 바꾼다."""
+    for a_, b_ in C.get("pronounce", {}).items():
+        s = s.replace(a_, b_)
+    return s
+
+
 def subtitle(t0, t1, s):
     """화면 아래 자막 띠."""
     if not s:
         return
+    NARRATION.append(dict(t0=round(t0, 3), t1=round(t1, 3), text=s, say=spoken(s)))
     size = 25
     w = width(s, size) + 0.05
     if w > 0.92:  # 한 줄에 넘치면 글자를 줄여 맞춘다
@@ -644,6 +655,7 @@ spec = dict(
     side_view=dict(center_y=0.435, span=19.5, origin_x=-0.4, show=side_show),
     view3d=dict(mode=C.get("python_view", "3d"), alpha=ALPHA_KEYS, clip=[[s["t0"], s["t1"], s["top"]] for s in SHOW3D if s["alpha"] > 0 and s["top"] > 0], camera=CAM_KEYS, callouts=CALLOUTS, markers=MARKERS, floor=FLOOR, fov=30),
     line3d=dict(parts=parts, groups=groups, camera=dict(target=[-0.4, 1.0, 0], radius=19.0, height=7.4, fov=30, sweep=[-0.55, 0.55])),
+    narration=sorted(NARRATION, key=lambda n: n["t0"]),
     missing_glyphs=check_glyphs(),
     # 엔진마다 글자 크기 단위가 달라, 기준 문구의 폭(글자 크기 1에 대한 비율)을 함께 넘겨 맞추게 한다.
     font_ref=dict(text="가나다라ABC123", r=font(1000).getlength("가나다라ABC123") / 1000, b=font(1000, True).getlength("가나다라ABC123") / 1000),
