@@ -353,7 +353,19 @@ def sec_footage(t0, sec):
             text(tc + 0.2, tc + c["dur"], c["label"], WIN["x"] + lw / 2, 0.797, 20, WHITE, bold=True, align="c", anim="fade")
         tc += c["dur"]
     header(t0, t1)
-    subtitles(t0, t1, sec)
+    if any(c.get("caption") for c in sec["clips"]):
+        # 영상 구간마다 자막을 따로 적었으면 그 구간에 맞춰 보여 준다. 자막이 없는 구간에서는 앞 자막이 이어진다.
+        spans, tc = [], t0
+        for c in sec["clips"]:
+            if c.get("caption"):
+                spans.append([tc, tc + c["dur"], c["caption"]])
+            elif spans:
+                spans[-1][1] = tc + c["dur"]
+            tc += c["dur"]
+        for i, (ta, tb, s) in enumerate(spans):
+            subtitle(ta, tb - (0.25 if i < len(spans) - 1 else 0), s)
+    else:
+        subtitles(t0, t1, sec)
     stage(t0, t1, 0.0)
     return t1
 
@@ -495,7 +507,7 @@ def sec_tour(t, sec):
     n = len(steps)
     t_start = t
     center = [0.69, 0.46]
-    px, py, pw, ph = 0.035, 0.455, 0.37, 0.345  # 설명 판
+    px, pw = 0.035, 0.37  # 설명 판(왼쪽 아래)
     over = float(sec.get("overview_dur", 5.0))
     step_durs = [auto_dur(dict(caption=s.get("caption", ""), **({"dur": s["dur"]} if "dur" in s else {})), 7.5) for s in steps]
     t_end = t + over + sum(step_durs)
@@ -518,6 +530,12 @@ def sec_tour(t, sec):
         d = step_durs[i]
         st = STATIONS[s["focus"]]
         col = ORANGE if i == n - 1 else BLUE
+        # 설명 판의 높이는 글의 양에 맞추고, 아래쪽 끝은 늘 같은 자리에 둔다.
+        rows_t = len(wrap(s["title"], 31, pw - 0.044, True))
+        rows_d = len(wrap(s["desc"], 21, pw - 0.044)) if s.get("desc") else 0
+        rows_p = len(wrap(s["point"], 19, pw - 0.062, True)) if s.get("point") else 0
+        ph = 0.128 + rows_t * 31 * 1.32 / 720 + 0.012 + (rows_d * 21 * 1.4 / 720 + 0.016 if rows_d else 0) + (rows_p * 19 * 1.32 / 720 + 0.012 if rows_p else 0) + 0.004
+        py = 0.80 - ph
         rect(t, t + d, px, py, pw, ph, PANEL, radius=18, role="panel", anim="fade")
         w1 = pill(t + 0.15, t + d, f"공정 {i + 1:02d}", px + 0.022, py + 0.052, 19, col, pad=0.032)
         text(t + 0.25, t + d, f"{i + 1} / {n}", px + 0.022 + w1 + 0.014, py + 0.054, 17, GRAY, anim="fade")
