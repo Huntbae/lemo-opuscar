@@ -556,7 +556,8 @@ def sec_tour(t, sec):
         if s.get("point"):
             rect(t + 0.9, t + d, px + 0.022, y + 0.002, 0.009, 0.016, ORANGE, anim="pop")
             lines_block(t + 0.95, t + d, s["point"], px + 0.04, y + 0.01, 19, pw - 0.062, col, bold=True, anim="left")
-        # 진행 표시(오른쪽 위 점)
+        # 진행 표시(오른쪽 위 점). 배경 위에서도 보이게 작은 판을 깐다.
+        rect(t, t + d, 0.96 - n * 0.02 - 0.012, 0.122, n * 0.02 + 0.014, 0.046, PANEL, radius=14, role="panel", anim="fade", in_dur=0.2, out_dur=0.1)
         for k in range(n):
             dw = 0.011
             rect(t, t + d, 0.96 - (n - k) * 0.02, 0.135, dw, dw * ASPECT, ORANGE if k == i else LINE, radius=20, anim="fade", in_dur=0.2, out_dur=0.1)

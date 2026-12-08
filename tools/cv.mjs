@@ -34,7 +34,7 @@ function parseArgs(argv) {
   }
   return { pos, opt };
 }
-const BOOL_FLAGS = new Set(['draft', 'with-manim', 'force', 'help', 'keep-frames', 'clear', 'grid', 'join', 'keep-parts']);
+const BOOL_FLAGS = new Set(['draft', 'with-manim', 'force', 'help', 'keep-frames', 'clear', 'grid', 'join', 'keep-parts', 'real3d']);
 
 function ok(s) { console.log(`  [OK]   ${s}`); }
 function warn(s) { console.log(`  [주의] ${s}`); }
@@ -174,6 +174,7 @@ async function render(engineArg, sceneArg, opt) {
     CV_FONT_BOLD_PATH: s.font.boldPath || '', CV_FONT_BOLD_FAMILY: s.font.boldFamily || '',
     CV_QUALITY: opt.quality || (opt.draft ? 'draft' : 'final'),
     CV_KEEP_FRAMES: opt['keep-frames'] ? '1' : '',
+    CV_PLATES: typeof opt.plates === 'string' ? path.resolve(opt.plates) : '',
   };
   const t0 = Date.now();
   console.log(`\n[${LABEL[engine]}] ${scene}  ${s.width}x${s.height} @${s.fps}fps  ${s.duration}초${opt.draft ? '  (초안)' : ''}`);
@@ -318,7 +319,7 @@ async function still(engineArg, sceneArg, opt) {
  *   1) 내용 파일 → 설계도(promo.spec.json)   2) 엔진별 그래픽 렌더   3) 현장 영상을 영상 창 자리에 얹기   4) 2x2 비교 영상
  */
 async function promo(contentArg, opt) {
-  if (!contentArg) throw new Error('사용법: cv promo <내용.json> [--only python,mc,three,blender] [--jobs 4] [--draft] [--preset 이름] [--out-dir 폴더]');
+  if (!contentArg) throw new Error('사용법: cv promo <내용.json> [--only python,mc,three,blender] [--jobs 4] [--real3d] [--draft] [--preset 이름] [--out-dir 폴더]');
   const content = path.resolve(contentArg);
   if (!fs.existsSync(content)) throw new Error(`내용 파일이 없습니다: ${content}`);
   const cfg = loadConfig();
@@ -348,6 +349,23 @@ async function promo(contentArg, opt) {
   for (const c of spec.clips) {
     c.path = path.resolve(path.dirname(content), c.file);
     if (!fs.existsSync(c.path)) throw new Error(`현장 영상 파일이 없습니다: ${c.path}`);
+  }
+
+  // 2-0) --real3d: Python 판의 3D 구간에 깔 실사풍 배경판을 Blender로 먼저 렌더한다(이미 만든 프레임은 건너뛴다).
+  //        --plates <폴더> 를 주면 그 폴더의 배경판을 그대로 쓴다.
+  if (opt.real3d && typeof opt.plates !== 'string') {
+    const bl = findBlender();
+    if (!bl) throw new Error('--real3d 에는 Blender가 필요합니다. `cv doctor`로 확인하십시오.');
+    const plates = path.join(ROOT, 'out', 'plates', base);
+    fs.mkdirSync(plates, { recursive: true });
+    console.log('\n[Blender] 실사풍 배경판 (3D가 보이는 프레임만)');
+    const benv = { ...process.env, CV_WIDTH: String(s0.width), CV_HEIGHT: String(s0.height), CV_FPS: String(s0.fps), CV_DURATION: String(spec.duration),
+      CV_QUALITY: opt.draft ? 'draft' : 'final', CV_PROMO_SPEC: specFiles[3], CV_FRAMES: typeof opt.frames === 'string' ? opt.frames : '' };
+    const bargs2 = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(SCENE_DIR.blender, 'promo_line.py'), '--', '--frames-dir', plates];
+    if (opt.samples) bargs2.push('--samples', String(opt.samples));
+    if (opt.engine) bargs2.push('--engine', String(opt.engine));
+    await run(bl, bargs2, { cwd: path.join(ROOT, 'engines', 'blender'), env: benv });
+    opt = { ...opt, plates };
   }
 
   // 2) 엔진별 렌더 → 3) 현장 영상 얹기 (엔진은 차례로 하나씩)

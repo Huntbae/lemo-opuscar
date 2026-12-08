@@ -13,6 +13,8 @@ import math
 import os
 from pathlib import Path
 
+from PIL import Image
+
 from cvkit import Movie, hex_rgb
 from cvkit.sketch3d import Sketch3D
 
@@ -224,6 +226,19 @@ def shadow_of(part):
 SHADOWS = [sh for sh in (shadow_of(p) for p in L3["parts"] if not p.get("g") and not p.get("emit")) if sh] if USE_3D else []
 
 
+PLATES = os.environ.get("CV_PLATES", "")
+
+
+def plate_image(index):
+    """이 프레임의 실사풍 배경판(없으면 None). `cv promo --real3d` 가 Blender로 만들어 둔다."""
+    if not PLATES:
+        return None
+    path = os.path.join(PLATES, f"plate_{index:05d}.jpg")
+    if not os.path.exists(path):
+        return None
+    return Image.open(path).convert("RGB").resize((movie._sw, movie._sh), Image.LANCZOS)
+
+
 def draw_3d(f, t, alpha):
     """라인 모형을 손그림풍 3D로 그린다. 그린 장면(점 투영에 쓴다)을 돌려준다."""
     cam = camera_at(t)
@@ -307,7 +322,13 @@ for f in movie.frames():
     if USE_3D:
         a3 = keyed(V3["alpha"], t)
         if a3 > 0.02:
-            s3 = draw_3d(f, t, a3)
+            plate = plate_image(f.index)
+            if plate is not None:  # Blender로 렌더한 실사풍 배경판을 깔고, 점 투영용 카메라만 만든다
+                f.image.paste(Image.blend(f.image, plate, min(1.0, a3)) if a3 < 0.999 else plate)
+                cam = camera_at(t)
+                s3 = Sketch3D(f, target=cam["target"], az=cam["az"], el=cam["el"], radius=cam["radius"], fov=V3.get("fov", 30), center=cam["center"], alpha=a3, paper=PAPER, ink=INK)
+            else:
+                s3 = draw_3d(f, t, a3)
             top = max([c[2] for c in V3.get("clip", []) if c[0] <= t < c[1]], default=0.0)
             if top > 0:  # 머리글 자리는 종이로 다시 덮는다
                 band = (0, 0, movie._sw, int(top * movie._sh))
