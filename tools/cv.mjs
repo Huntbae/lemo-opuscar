@@ -34,7 +34,7 @@ function parseArgs(argv) {
   }
   return { pos, opt };
 }
-const BOOL_FLAGS = new Set(['draft', 'with-manim', 'force', 'help', 'keep-frames', 'clear', 'grid']);
+const BOOL_FLAGS = new Set(['draft', 'with-manim', 'force', 'help', 'keep-frames', 'clear', 'grid', 'join', 'keep-parts']);
 
 function ok(s) { console.log(`  [OK]   ${s}`); }
 function warn(s) { console.log(`  [주의] ${s}`); }
@@ -181,7 +181,45 @@ async function render(engineArg, sceneArg, opt) {
   if (engine === 'python') {
     const py = venvPython();
     if (!py) throw new Error('파이썬 가상환경이 없습니다. `cv setup --only python`을 실행하십시오.');
-    await run(py, [sceneFile(engine, scene)], { cwd: PY_DIR, env: { ...env, PYTHONPATH: PY_DIR + path.delimiter + (process.env.PYTHONPATH || '') } });
+    const penv = { ...env, PYTHONPATH: PY_DIR + path.delimiter + (process.env.PYTHONPATH || '') };
+    const total = Math.max(1, Math.round(s.duration * s.fps));
+    const jobs = Math.max(1, Math.round(Number(opt.jobs || 1)));
+    const pad = (n) => String(n).padStart(7, '0');
+    const partFile = (a, b) => `${out}.part-${pad(a)}-${pad(b)}.mp4`;
+    const listParts = () => fs.readdirSync(path.dirname(out)).filter((f) => f.startsWith(path.basename(out) + '.part-') && f.endsWith('.mp4')).sort().map((f) => path.join(path.dirname(out), f));
+    if (!opt.frames && !opt.join && jobs === 1) {
+      await run(py, [sceneFile(engine, scene)], { cwd: PY_DIR, env: penv });
+    } else {
+      // 긴 영상: 프레임 구간을 나눠 여러 프로세스로 동시에 렌더하고(--jobs), 조각을 이어 붙인다.
+      //   --frames 시작:끝  이 구간의 조각만 만들고 멈춘다(여러 번에 나눠 돌릴 때)   --join  만들어 둔 조각을 이어 붙인다
+      if (!opt.join) {
+        let [a, b] = opt.frames ? String(opt.frames).split(':').map((v) => (v === '' ? NaN : Number(v))) : [0, total];
+        a = Number.isFinite(a) ? Math.max(0, a) : 0;
+        b = Number.isFinite(b) ? Math.min(total, b) : total;
+        if (!opt.frames) for (const f of listParts()) fs.rmSync(f, { force: true });
+        const n = Math.min(jobs, Math.max(1, b - a));
+        const ranges = Array.from({ length: n }, (_, i) => [a + Math.floor(((b - a) * i) / n), a + Math.floor(((b - a) * (i + 1)) / n)]);
+        console.log(`  프레임 ${a}~${b} / ${total}  (${n}개로 나눠 동시에 렌더)`);
+        await Promise.all(ranges.map(([x, y]) => run(py, [sceneFile(engine, scene)], { cwd: PY_DIR, env: { ...penv, CV_FRAMES: `${x}:${y}`, CV_OUT: partFile(x, y) } })));
+        if (opt.frames) {
+          console.log(`  조각 렌더 완료 ${((Date.now() - t0) / 1000).toFixed(1)}초. 모든 구간을 만든 뒤 --join 으로 이어 붙이십시오.`);
+          return null;
+        }
+      }
+      const parts = listParts();
+      let at = 0;
+      for (const f of parts) {
+        const m = /\.part-(\d+)-(\d+)\.mp4$/.exec(f);
+        if (Number(m[1]) !== at) throw new Error(`조각이 이어지지 않습니다: 프레임 ${at}부터의 조각이 없습니다.`);
+        at = Number(m[2]);
+      }
+      if (at !== total) throw new Error(`조각이 모자랍니다: 프레임 ${at}~${total} 구간을 --frames 로 더 렌더하십시오.`);
+      const listFile = `${out}.parts.txt`;
+      fs.writeFileSync(listFile, parts.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+      await run(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', '-movflags', '+faststart', out]);
+      fs.rmSync(listFile, { force: true });
+      if (!opt['keep-parts']) for (const f of parts) fs.rmSync(f, { force: true });
+    }
   } else if (engine === 'mc') {
     await run(process.execPath, [path.join(ROOT, 'engines', 'motion-canvas', 'render.mjs')], { cwd: path.join(ROOT, 'engines', 'motion-canvas'), env });
   } else if (engine === 'three') {
@@ -280,7 +318,7 @@ async function still(engineArg, sceneArg, opt) {
  *   1) 내용 파일 → 설계도(promo.spec.json)   2) 엔진별 그래픽 렌더   3) 현장 영상을 영상 창 자리에 얹기   4) 2x2 비교 영상
  */
 async function promo(contentArg, opt) {
-  if (!contentArg) throw new Error('사용법: cv promo <내용.json> [--only python,mc,three,blender] [--draft] [--preset 이름] [--out-dir 폴더]');
+  if (!contentArg) throw new Error('사용법: cv promo <내용.json> [--only python,mc,three,blender] [--jobs 4] [--draft] [--preset 이름] [--out-dir 폴더]');
   const content = path.resolve(contentArg);
   if (!fs.existsSync(content)) throw new Error(`내용 파일이 없습니다: ${content}`);
   const cfg = loadConfig();
@@ -317,6 +355,7 @@ async function promo(contentArg, opt) {
   for (const e of only) {
     try {
       const raw = await render(e, 'promo', { ...opt, duration: spec.duration, out: path.join(ROOT, 'out', e, `promo_${base}${opt.draft ? '.draft' : ''}.mp4`), audio: undefined });
+      if (raw === null) { results[e] = 'partial'; continue; } // --frames 로 일부 구간만 렌더한 경우
       const s = resolveSettings({ ...opt, duration: spec.duration });
       const final = path.join(outDir, `${base}_${e}${opt.draft ? '_초안' : ''}.mp4`);
       const even = (v) => Math.round(v / 2) * 2;
@@ -343,7 +382,7 @@ async function promo(contentArg, opt) {
   }
 
   // 4) 네 엔진이 모두 되면 2x2 비교 영상
-  const done = ENGINES.filter((e) => results[e]);
+  const done = ENGINES.filter((e) => results[e] && results[e] !== 'partial');
   if (done.length === 4) {
     const grid = path.join(outDir, `${base}_4방식_비교${opt.draft ? '_초안' : ''}.mp4`);
     const cw = 960, ch = 540;
@@ -352,7 +391,7 @@ async function promo(contentArg, opt) {
     results.grid = grid;
   }
   console.log(`\n홍보영상 결과 (${spec.duration}초)`);
-  for (const e of only) console.log(`  ${results[e] ? '완료' : '실패'}  ${LABEL[e]}${results[e] ? '  ' + results[e] : ''}`);
+  for (const e of only) console.log(`  ${results[e] === 'partial' ? '조각' : results[e] ? '완료' : '실패'}  ${LABEL[e]}${results[e] && results[e] !== 'partial' ? '  ' + results[e] : ''}`);
   if (results.grid) console.log(`  비교  ${results.grid}`);
   if (only.some((e) => !results[e])) process.exitCode = 1;
   return results;

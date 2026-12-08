@@ -56,7 +56,7 @@ export default makeScene2D(function* (view) {
       let [px, py, pz] = g.pivot as number[];
       const t = time();
       if (g.anim === 'convey') px = g.x_from + ((g.phase + g.speed * t) % (g.x_to - g.x_from));
-      else {
+      else if (g.anim === 'sway' || g.anim === 'spin') {
         const a = g.anim === 'sway' ? g.amp * Math.sin(t * g.speed + g.phase) : t * g.speed;
         [x, z] = [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
       }

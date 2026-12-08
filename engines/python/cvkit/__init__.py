@@ -294,14 +294,20 @@ class Movie:
             self.out.parent.mkdir(parents=True, exist_ok=True)
             self.finish(frame.image).save(self.out)
             return
+        # CV_FRAMES="시작:끝" 이면 그 구간의 프레임만 만든다(긴 영상을 여러 조각으로 나눠 동시에 렌더할 때 cv 명령이 쓴다).
+        first, last = 0, n
+        span = os.environ.get("CV_FRAMES", "")
+        if span:
+            a, _, b = span.partition(":")
+            first, last = max(0, int(a or 0)), min(n, int(b or n))
         self._open()
         try:
-            for i in range(n):
+            for i in range(first, last):
                 img = Image.new("RGB", (self._sw, self._sh), "white")
                 frame = Frame(self, i, i / self.fps, i / max(1, n - 1), img, ImageDraw.Draw(img))
                 yield frame
                 self._write(frame.image)
-                if i % max(1, n // 10) == 0:
+                if (i - first) % max(1, (last - first) // 5) == 0:
                     print(f"  프레임 {i + 1}/{n}", flush=True)
         finally:
             self.close()
