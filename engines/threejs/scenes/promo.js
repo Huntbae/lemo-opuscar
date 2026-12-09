@@ -154,7 +154,7 @@ export default async function createScene({ THREE, width, height, fontFamily, fo
   function update(t, { freeCamera = false } = {}) {
     for (const { node, g } of animated) {
       if (g.anim === 'convey') node.position.x = g.x_from + ((g.phase + g.speed * t) % (g.x_to - g.x_from));
-      else if (g.anim === 'sway') node.rotation.y = g.amp * Math.sin(t * g.speed + g.phase);
+      else if (g.anim === 'sway') node.rotation.y = (g.yaw0 || 0) + g.amp * Math.sin(t * g.speed + g.phase);
       else if (g.anim === 'spin') node.rotation.y = t * g.speed;
     }
     if (!freeCamera) {

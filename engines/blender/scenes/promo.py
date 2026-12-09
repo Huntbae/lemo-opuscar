@@ -278,7 +278,7 @@ for f in range(1, total + 1):
             node.location.x = g["x_from"] + (g["phase"] + g["speed"] * t) % (g["x_to"] - g["x_from"])
             node.keyframe_insert("location", frame=f)
         elif g["anim"] in ("sway", "spin"):  # 그 밖의 움직임(깜빡임 등)은 이 엔진에서는 멈춘 채로 둔다
-            a = g["amp"] * math.sin(t * g["speed"] + g["phase"]) if g["anim"] == "sway" else t * g["speed"]
+            a = g.get("yaw0", 0.0) + g["amp"] * math.sin(t * g["speed"] + g["phase"]) if g["anim"] == "sway" else t * g["speed"]
             node.rotation_euler = (0, 0, a)
             node.keyframe_insert("rotation_euler", frame=f)
     a = CAM["sweep"][0] + (CAM["sweep"][1] - CAM["sweep"][0]) * (t / DUR)

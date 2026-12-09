@@ -200,87 +200,193 @@ STEEL, DARK, BELT, CRATE, CREAM, GREEN = "#C9CED6", "#2F3238", "#3A3F47", "#2F6F
 RED, YELLOW, PALLET, CABINET, LAMP = "#D9534F", "#F2C230", "#3B3F45", "#DDE2EA", "#DFF3FF"
 parts, groups = [], []
 
-# 0) 원자재 상자 더미(라인 앞쪽 왼편)
-parts += [box([-8.3, 0.08, 1.35], [1.6, 0.16, 1.2], PALLET), box([-8.66, 0.36, 1.35], [0.66, 0.4, 0.95], CRATE), box([-7.94, 0.36, 1.35], [0.66, 0.4, 0.95], CRATE),
-          box([-8.66, 0.78, 1.35], [0.66, 0.4, 0.95], CRATE)]
-# 1) 호퍼(소재를 쏟아 넣는 통)와 올림 벨트
-HX = -6.6
-for sx_ in (-0.55, 0.55):
-    for sz_ in (-0.5, 0.5):
-        parts.append(box([HX + sx_, 0.55, sz_], [0.1, 1.1, 0.1], STEEL))
-parts += [box([HX, 0.95, 0], [0.8, 0.3, 0.8], STEEL), box([HX, 1.55, 0], [1.4, 0.9, 1.3], STEEL), box([HX, 2.005, 0], [1.2, 0.03, 1.1], DARK),
-          box([HX + 1.05, 1.3, 0], [0.9, 0.08, 0.45], BELT), box([HX + 1.2, 0.62, 0], [0.12, 1.24, 0.12], STEEL)]
-# 2) 볼 피더(부품을 한 줄로 정렬해 내보내는 통)와 직선 피더
-FX = -4.4
-parts += [cyl([FX, 0.45, 0], 0.5, 0.9, CREAM), cyl([FX, 1.05, 0], 1.05, 0.34, GREEN), cyl([0, -0.06, 0], 0.9, 0.08, DARK, g="bowl"),
-          box([0.45, 0.0, 0.0], [0.28, 0.06, 0.12], STEEL, g="bowl"), box([-0.3, 0.0, 0.5], [0.28, 0.06, 0.12], STEEL, g="bowl", yaw=1.0), box([-0.2, 0.0, -0.55], [0.28, 0.06, 0.12], STEEL, g="bowl", yaw=2.2),
-          box([FX + 1.5, 1.0, 0], [1.0, 0.07, 0.22], STEEL), box([FX + 1.5, 0.48, 0], [0.3, 0.96, 0.3], CREAM)]
-groups.append(dict(name="bowl", pivot=[FX, 1.27, 0], anim="spin", speed=0.9))
-# 3) 컨베이어
-CX0, CX1 = -2.6, 4.0
-parts += [box([(CX0 + CX1) / 2, 0.86, 0], [CX1 - CX0, 0.12, 0.7], STEEL), box([(CX0 + CX1) / 2, 0.935, 0], [CX1 - CX0 - 0.1, 0.03, 0.5], BELT)]
-for x in (-2.2, -0.1, 1.9, 3.7):
-    parts += [box([x, 0.4, 0.28], [0.1, 0.8, 0.1], STEEL), box([x, 0.4, -0.28], [0.1, 0.8, 0.1], STEEL)]
-for i in range(8):  # 벨트 위를 흘러가는 부품
-    name = f"part{i}"
-    parts.append(box([0, 0, 0], [0.3, 0.07, 0.2], DARK, g=name))
-    groups.append(dict(name=name, pivot=[0, 0.985, 0], anim="convey", x_from=CX0 + 0.1, x_to=CX1 - 0.3, speed=0.9, phase=i * 0.78))
-# 4) 비전 검사부(문형 틀 + 위 카메라 + 돔 조명, 벨트 아래 카메라)
-VX = -0.9
-parts += [box([VX, 1.25, 0.55], [0.1, 2.5, 0.1], STEEL), box([VX, 1.25, -0.55], [0.1, 2.5, 0.1], STEEL), box([VX, 2.45, 0], [0.12, 0.1, 1.2], STEEL),
-          box([VX, 2.2, 0], [0.22, 0.4, 0.22], DARK), sph([VX, 1.62, 0], 0.42, DARK, squash=0.6), cyl([VX, 1.47, 0], 0.3, 0.03, LAMP, emit=1.4),
-          box([VX, 0.4, 0], [0.24, 0.34, 0.24], DARK), cyl([VX, 0.6, 0], 0.15, 0.04, LAMP, emit=1.4)]
-# 5) 레이저 센서(부품의 탭 모양을 잰다)
-LX = 0.8
-parts += [box([LX, 0.95, 0.56], [0.08, 1.9, 0.08], STEEL), box([LX, 1.82, 0.33], [0.08, 0.08, 0.54], STEEL), box([LX, 1.66, 0.08], [0.2, 0.24, 0.2], YELLOW),
-          box([LX, 1.26, 0.08], [0.03, 0.56, 0.03], RED, emit=1.6, g="laser")]
-groups.append(dict(name="laser", pivot=[0, 0, 0], anim="blink", speed=2.4, duty=0.7))
-# 6) 양품·불량 분류(밀어 내는 실린더 + 불량 통)
-SX = 2.3
-parts += [box([SX, 1.03, -0.68], [0.24, 0.2, 0.5], STEEL), box([0, 0, 0], [0.12, 0.1, 0.34], "#B5BBC6", g="push"),
-          box([SX, 0.8, 0.56], [0.5, 0.05, 0.42], STEEL), box([SX, 0.28, 1.05], [0.72, 0.46, 0.62], RED)]
-groups.append(dict(name="push", pivot=[SX, 1.03, -0.3], anim="slide", axis=[0, 0, 1], amp=0.1, speed=2.2))
-# 7) 협동로봇 2대
-BX = 4.8
-for n, (bz, ph) in enumerate([(1.05, 0.0), (-1.05, math.pi)]):
-    g1 = f"armA{n}"
-    parts += [cyl([BX, 0.5, bz], 0.2, 1.0, CREAM), cyl([BX, 1.04, bz], 0.24, 0.1, STEEL), sph([BX, 1.16, bz], 0.17, ORANGE),
-              cyl([0, 0.55, 0], 0.09, 1.1, "#F4F3EF", g=g1), sph([0, 1.1, 0], 0.14, ORANGE, g=g1),
-              cyl([0.42, 1.1, 0], 0.075, 0.85, "#F4F3EF", axis="x", g=g1), sph([0.85, 1.1, 0], 0.11, ORANGE, g=g1), box([0.85, 0.9, 0], [0.22, 0.28, 0.18], DARK, g=g1)]
-    groups.append(dict(name=g1, pivot=[BX, 1.16, bz], anim="sway", amp=0.9, speed=1.3, phase=ph))
-# 8) 적재 팔레트(상자가 차례로 쌓인다)
-PX = 6.9
-parts.append(box([PX, 0.08, 0], [1.7, 0.16, 2.0], PALLET))
-n_crate = 0
-for cy in (0.36, 0.78):
-    for cz in (-0.5, 0.5):
-        for cx in (PX - 0.4, PX + 0.4):
-            name = f"crate{n_crate}"
-            parts.append(box([cx, cy, cz], [0.72, 0.4, 0.9], CRATE, g=name))
-            groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=n_crate, count=8, period=14.0, keep=3))
-            n_crate += 1
-# 9) 제어반과 경광등
-parts += [box([2.9, 0.9, -2.05], [0.9, 1.8, 0.5], CABINET), box([2.9, 1.32, -1.79], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
-          cyl([3.2, 1.93, -2.05], 0.04, 0.26, STEEL), cyl([3.2, 2.11, -2.05], 0.07, 0.1, RED), cyl([3.2, 2.21, -2.05], 0.07, 0.1, YELLOW), cyl([3.2, 2.31, -2.05], 0.07, 0.1, "#58C776", emit=1.3)]
-# 10) 안전 울타리(뒤쪽과 오른쪽)
-for px_, pz_ in ((3.9, -2.3), (6.0, -2.3), (8.1, -2.3), (8.1, 0.0), (8.1, 2.3)):
-    parts.append(box([px_, 0.6, pz_], [0.08, 1.2, 0.08], YELLOW))
-for ry in (0.55, 1.1):
-    parts += [box([6.0, ry, -2.3], [4.2, 0.05, 0.05], YELLOW), box([8.1, ry, 0.0], [0.05, 0.05, 4.6], YELLOW)]
+# 라인 모형은 내용 파일의 "line" 으로 고른다.
+#   inspect  (기본) 호퍼·피더·컨베이어·비전/레이저 검사·협동로봇 적재 라인
+#   assembly 지그 컨베이어 + 협동로봇 2대(융착·스크류 체결) 조립 셀. 양 끝에서 작업자가 넣고 꺼낸다.
+LINE_KIND = C.get("line", "inspect")
+if LINE_KIND == "inspect":
+    # 0) 원자재 상자 더미(라인 앞쪽 왼편)
+    parts += [box([-8.3, 0.08, 1.35], [1.6, 0.16, 1.2], PALLET), box([-8.66, 0.36, 1.35], [0.66, 0.4, 0.95], CRATE), box([-7.94, 0.36, 1.35], [0.66, 0.4, 0.95], CRATE),
+              box([-8.66, 0.78, 1.35], [0.66, 0.4, 0.95], CRATE)]
+    # 1) 호퍼(소재를 쏟아 넣는 통)와 올림 벨트
+    HX = -6.6
+    for sx_ in (-0.55, 0.55):
+        for sz_ in (-0.5, 0.5):
+            parts.append(box([HX + sx_, 0.55, sz_], [0.1, 1.1, 0.1], STEEL))
+    parts += [box([HX, 0.95, 0], [0.8, 0.3, 0.8], STEEL), box([HX, 1.55, 0], [1.4, 0.9, 1.3], STEEL), box([HX, 2.005, 0], [1.2, 0.03, 1.1], DARK),
+              box([HX + 1.05, 1.3, 0], [0.9, 0.08, 0.45], BELT), box([HX + 1.2, 0.62, 0], [0.12, 1.24, 0.12], STEEL)]
+    # 2) 볼 피더(부품을 한 줄로 정렬해 내보내는 통)와 직선 피더
+    FX = -4.4
+    parts += [cyl([FX, 0.45, 0], 0.5, 0.9, CREAM), cyl([FX, 1.05, 0], 1.05, 0.34, GREEN), cyl([0, -0.06, 0], 0.9, 0.08, DARK, g="bowl"),
+              box([0.45, 0.0, 0.0], [0.28, 0.06, 0.12], STEEL, g="bowl"), box([-0.3, 0.0, 0.5], [0.28, 0.06, 0.12], STEEL, g="bowl", yaw=1.0), box([-0.2, 0.0, -0.55], [0.28, 0.06, 0.12], STEEL, g="bowl", yaw=2.2),
+              box([FX + 1.5, 1.0, 0], [1.0, 0.07, 0.22], STEEL), box([FX + 1.5, 0.48, 0], [0.3, 0.96, 0.3], CREAM)]
+    groups.append(dict(name="bowl", pivot=[FX, 1.27, 0], anim="spin", speed=0.9))
+    # 3) 컨베이어
+    CX0, CX1 = -2.6, 4.0
+    parts += [box([(CX0 + CX1) / 2, 0.86, 0], [CX1 - CX0, 0.12, 0.7], STEEL), box([(CX0 + CX1) / 2, 0.935, 0], [CX1 - CX0 - 0.1, 0.03, 0.5], BELT)]
+    for x in (-2.2, -0.1, 1.9, 3.7):
+        parts += [box([x, 0.4, 0.28], [0.1, 0.8, 0.1], STEEL), box([x, 0.4, -0.28], [0.1, 0.8, 0.1], STEEL)]
+    for i in range(8):  # 벨트 위를 흘러가는 부품
+        name = f"part{i}"
+        parts.append(box([0, 0, 0], [0.3, 0.07, 0.2], DARK, g=name))
+        groups.append(dict(name=name, pivot=[0, 0.985, 0], anim="convey", x_from=CX0 + 0.1, x_to=CX1 - 0.3, speed=0.9, phase=i * 0.78))
+    # 4) 비전 검사부(문형 틀 + 위 카메라 + 돔 조명, 벨트 아래 카메라)
+    VX = -0.9
+    parts += [box([VX, 1.25, 0.55], [0.1, 2.5, 0.1], STEEL), box([VX, 1.25, -0.55], [0.1, 2.5, 0.1], STEEL), box([VX, 2.45, 0], [0.12, 0.1, 1.2], STEEL),
+              box([VX, 2.2, 0], [0.22, 0.4, 0.22], DARK), sph([VX, 1.62, 0], 0.42, DARK, squash=0.6), cyl([VX, 1.47, 0], 0.3, 0.03, LAMP, emit=1.4),
+              box([VX, 0.4, 0], [0.24, 0.34, 0.24], DARK), cyl([VX, 0.6, 0], 0.15, 0.04, LAMP, emit=1.4)]
+    # 5) 레이저 센서(부품의 탭 모양을 잰다)
+    LX = 0.8
+    parts += [box([LX, 0.95, 0.56], [0.08, 1.9, 0.08], STEEL), box([LX, 1.82, 0.33], [0.08, 0.08, 0.54], STEEL), box([LX, 1.66, 0.08], [0.2, 0.24, 0.2], YELLOW),
+              box([LX, 1.26, 0.08], [0.03, 0.56, 0.03], RED, emit=1.6, g="laser")]
+    groups.append(dict(name="laser", pivot=[0, 0, 0], anim="blink", speed=2.4, duty=0.7))
+    # 6) 양품·불량 분류(밀어 내는 실린더 + 불량 통)
+    SX = 2.3
+    parts += [box([SX, 1.03, -0.68], [0.24, 0.2, 0.5], STEEL), box([0, 0, 0], [0.12, 0.1, 0.34], "#B5BBC6", g="push"),
+              box([SX, 0.8, 0.56], [0.5, 0.05, 0.42], STEEL), box([SX, 0.28, 1.05], [0.72, 0.46, 0.62], RED)]
+    groups.append(dict(name="push", pivot=[SX, 1.03, -0.3], anim="slide", axis=[0, 0, 1], amp=0.1, speed=2.2))
+    # 7) 협동로봇 2대
+    BX = 4.8
+    for n, (bz, ph) in enumerate([(1.05, 0.0), (-1.05, math.pi)]):
+        g1 = f"armA{n}"
+        parts += [cyl([BX, 0.5, bz], 0.2, 1.0, CREAM), cyl([BX, 1.04, bz], 0.24, 0.1, STEEL), sph([BX, 1.16, bz], 0.17, ORANGE),
+                  cyl([0, 0.55, 0], 0.09, 1.1, "#F4F3EF", g=g1), sph([0, 1.1, 0], 0.14, ORANGE, g=g1),
+                  cyl([0.42, 1.1, 0], 0.075, 0.85, "#F4F3EF", axis="x", g=g1), sph([0.85, 1.1, 0], 0.11, ORANGE, g=g1), box([0.85, 0.9, 0], [0.22, 0.28, 0.18], DARK, g=g1)]
+        groups.append(dict(name=g1, pivot=[BX, 1.16, bz], anim="sway", amp=0.9, speed=1.3, phase=ph))
+    # 8) 적재 팔레트(상자가 차례로 쌓인다)
+    PX = 6.9
+    parts.append(box([PX, 0.08, 0], [1.7, 0.16, 2.0], PALLET))
+    n_crate = 0
+    for cy in (0.36, 0.78):
+        for cz in (-0.5, 0.5):
+            for cx in (PX - 0.4, PX + 0.4):
+                name = f"crate{n_crate}"
+                parts.append(box([cx, cy, cz], [0.72, 0.4, 0.9], CRATE, g=name))
+                groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=n_crate, count=8, period=14.0, keep=3))
+                n_crate += 1
+    # 9) 제어반과 경광등
+    parts += [box([2.9, 0.9, -2.05], [0.9, 1.8, 0.5], CABINET), box([2.9, 1.32, -1.79], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
+              cyl([3.2, 1.93, -2.05], 0.04, 0.26, STEEL), cyl([3.2, 2.11, -2.05], 0.07, 0.1, RED), cyl([3.2, 2.21, -2.05], 0.07, 0.1, YELLOW), cyl([3.2, 2.31, -2.05], 0.07, 0.1, "#58C776", emit=1.3)]
+    # 10) 안전 울타리(뒤쪽과 오른쪽)
+    for px_, pz_ in ((3.9, -2.3), (6.0, -2.3), (8.1, -2.3), (8.1, 0.0), (8.1, 2.3)):
+        parts.append(box([px_, 0.6, pz_], [0.08, 1.2, 0.08], YELLOW))
+    for ry in (0.55, 1.1):
+        parts += [box([6.0, ry, -2.3], [4.2, 0.05, 0.05], YELLOW), box([8.1, ry, 0.0], [0.05, 0.05, 4.6], YELLOW)]
 
-FLOOR = dict(x0=-9.6, x1=8.9, z0=-3.0, z1=2.7)
-# 공정 위치: 안내선이 가리킬 점(anchor)과 그 공정을 비출 카메라(target·az·el·radius)
-STATIONS = {
-    "overview": dict(label="전체 라인", anchor=[0.0, 1.0, 0.0], target=[-0.4, 0.8, 0.0], az=-0.32, el=0.44, radius=24.0),
-    "hopper": dict(label="소재 투입", anchor=[HX, 2.05, 0.0], target=[HX - 0.2, 1.0, 0.2], az=-0.62, el=0.40, radius=11.5),
-    "feeder": dict(label="피더 정렬", anchor=[FX, 1.3, 0.0], target=[FX + 0.5, 0.9, 0.0], az=-0.2, el=0.55, radius=9.5),
-    "vision": dict(label="비전 검사", anchor=[VX, 2.3, 0.0], target=[VX, 1.2, 0.0], az=0.4, el=0.34, radius=10.0),
-    "laser": dict(label="레이저 검사", anchor=[LX, 1.7, 0.1], target=[LX, 1.05, 0.0], az=0.18, el=0.40, radius=8.5),
-    "sort": dict(label="양불 분류", anchor=[SX, 1.1, -0.3], target=[SX, 0.75, 0.2], az=-0.35, el=0.52, radius=9.0),
-    "robot": dict(label="로봇 적재", anchor=[BX, 2.3, 0.0], target=[BX + 0.6, 1.0, 0.0], az=0.5, el=0.42, radius=12.0),
-    "pallet": dict(label="팔레트 적재", anchor=[PX, 1.2, 0.0], target=[PX - 0.5, 0.7, 0.0], az=0.62, el=0.48, radius=10.5),
-    "panel": dict(label="제어·모니터링", anchor=[2.9, 1.9, -2.05], target=[2.9, 1.0, -1.2], az=-0.15, el=0.40, radius=9.5),
-}
+    FLOOR = dict(x0=-9.6, x1=8.9, z0=-3.0, z1=2.7)
+    # 공정 위치: 안내선이 가리킬 점(anchor)과 그 공정을 비출 카메라(target·az·el·radius)
+    STATIONS = {
+        "overview": dict(label="전체 라인", anchor=[0.0, 1.0, 0.0], target=[-0.4, 0.8, 0.0], az=-0.32, el=0.44, radius=24.0),
+        "hopper": dict(label="소재 투입", anchor=[HX, 2.05, 0.0], target=[HX - 0.2, 1.0, 0.2], az=-0.62, el=0.40, radius=11.5),
+        "feeder": dict(label="피더 정렬", anchor=[FX, 1.3, 0.0], target=[FX + 0.5, 0.9, 0.0], az=-0.2, el=0.55, radius=9.5),
+        "vision": dict(label="비전 검사", anchor=[VX, 2.3, 0.0], target=[VX, 1.2, 0.0], az=0.4, el=0.34, radius=10.0),
+        "laser": dict(label="레이저 검사", anchor=[LX, 1.7, 0.1], target=[LX, 1.05, 0.0], az=0.18, el=0.40, radius=8.5),
+        "sort": dict(label="양불 분류", anchor=[SX, 1.1, -0.3], target=[SX, 0.75, 0.2], az=-0.35, el=0.52, radius=9.0),
+        "robot": dict(label="로봇 적재", anchor=[BX, 2.3, 0.0], target=[BX + 0.6, 1.0, 0.0], az=0.5, el=0.42, radius=12.0),
+        "pallet": dict(label="팔레트 적재", anchor=[PX, 1.2, 0.0], target=[PX - 0.5, 0.7, 0.0], az=0.62, el=0.48, radius=10.5),
+        "panel": dict(label="제어·모니터링", anchor=[2.9, 1.9, -2.05], target=[2.9, 1.0, -1.2], az=-0.15, el=0.40, radius=9.5),
+    }
+
+elif LINE_KIND == "assembly":
+    JIG, PART, WHITE_ARM, PROFILE = "#2A62C8", "#26282D", "#F4F3EF", "#C9CED6"
+    CX0, CX1, TOP = -4.5, 4.5, 0.95
+
+    def jig(g=None, at=(0, 0, 0), done=False):
+        """정렬 지그 하나: 파란 받침 + 길쭉한 검은 사출 부품(+ 흰 덧댐, 작업이 끝난 것은 초록 표식)."""
+        x, y, z = at
+        out = [box([x, y + 0.07, z], [0.74, 0.14, 0.46], JIG, g=g), box([x - 0.24, y + 0.19, z + 0.02], [0.12, 0.1, 0.3], JIG, g=g), box([x + 0.24, y + 0.19, z - 0.02], [0.12, 0.1, 0.3], JIG, g=g),
+               box([x, y + 0.27, z], [0.86, 0.06, 0.15], PART, yaw=0.32, g=g), box([x + 0.05, y + 0.305, z], [0.3, 0.02, 0.09], CREAM, yaw=0.32, g=g)]
+        if done:
+            out.append(box([x - 0.2, y + 0.31, z + 0.06], [0.07, 0.03, 0.07], "#58C776", g=g))
+        return out
+
+    def station(x):
+        """작업자가 지그를 올리고 내리는 자리: 프로파일 틀 + 받침판 + 업/다운 리프트."""
+        out = []
+        for sx_ in (-0.6, 0.6):
+            for sz_ in (-0.42, 0.42):
+                out.append(box([x + sx_, 0.52, sz_], [0.08, 1.04, 0.08], PROFILE))
+        out += [box([x, 0.2, 0], [1.28, 0.06, 0.92], PROFILE), box([x, 0.62, -0.42], [1.2, 0.5, 0.03], CABINET), cyl([x, 0.5, 0.05], 0.09, 0.62, "#B5BBC6"), cyl([x, 0.86, 0.05], 0.16, 0.06, PROFILE),
+                box([x, TOP - 0.03, 0], [1.3, 0.06, 0.94], PROFILE)]
+        return out
+
+    # 0) 투입 대기 소재(상자)와 작업대
+    parts += [box([-8.0, 0.08, 1.2], [1.5, 0.16, 1.1], PALLET), box([-8.33, 0.36, 1.2], [0.62, 0.4, 0.9], CRATE), box([-7.67, 0.36, 1.2], [0.62, 0.4, 0.9], CRATE), box([-8.33, 0.78, 1.2], [0.62, 0.4, 0.9], CRATE)]
+    # 1) 소재 공급부(정렬 지그 + 업/다운 리프트)
+    LX_ = -5.6
+    parts += station(LX_) + jig(at=(LX_, TOP, 0))
+    # 2) 지그 이송 컨베이어
+    parts += [box([(CX0 + CX1) / 2, TOP - 0.09, 0], [CX1 - CX0, 0.12, 0.78], PROFILE), box([(CX0 + CX1) / 2, TOP - 0.015, 0], [CX1 - CX0 - 0.1, 0.03, 0.56], BELT),
+              box([(CX0 + CX1) / 2, 0.3, 0], [CX1 - CX0 - 0.4, 0.06, 0.6], PROFILE)]
+    for x in (-4.2, -2.1, 0.0, 2.1, 4.2):
+        parts += [box([x, 0.43, 0.33], [0.08, 0.86, 0.08], PROFILE), box([x, 0.43, -0.33], [0.08, 0.86, 0.08], PROFILE)]
+    for i in range(6):  # 컨베이어 위를 흘러가는 지그
+        name = f"jig{i}"
+        parts += jig(g=name, done=False)
+        groups.append(dict(name=name, pivot=[0, TOP, 0], anim="convey", x_from=CX0 + 0.45, x_to=CX1 - 0.45, speed=0.42, phase=i * (CX1 - CX0 - 0.9) / 6))
+    # 3) 협동로봇 2대: 1번은 초음파 융착, 2번은 스크류 체결. 컨베이어 뒤 받침대 위에 놓인다.
+    RX = (-1.7, 1.7)
+    RZ = -1.02
+    for n, rx in enumerate(RX):
+        g1 = f"arm{n}"
+        parts += [box([rx, 0.5, RZ], [0.74, 1.0, 0.7], CABINET), box([rx, 0.55, RZ + 0.355], [0.56, 0.62, 0.02], GREEN), box([rx, 1.03, RZ], [0.8, 0.06, 0.76], PROFILE),
+                  cyl([rx, 1.17, RZ], 0.19, 0.22, WHITE_ARM), sph([rx, 1.36, RZ], 0.17, WHITE_ARM),
+                  cyl([0, 0.36, 0], 0.085, 0.72, WHITE_ARM, g=g1), sph([0, 0.74, 0], 0.14, WHITE_ARM, g=g1), cyl([0, 0.74, 0], 0.145, 0.05, "#4472C4", g=g1),
+                  cyl([0.4, 0.74, 0], 0.07, 0.8, WHITE_ARM, axis="x", g=g1), sph([0.8, 0.74, 0], 0.105, WHITE_ARM, g=g1)]
+        if n == 0:  # 초음파 융착 혼
+            parts += [box([0.8, 0.5, 0], [0.16, 0.36, 0.16], DARK, g=g1), cyl([0.8, 0.24, 0], 0.06, 0.2, PROFILE, g=g1), cyl([0.8, 0.1, 0], 0.03, 0.12, YELLOW, g=g1)]
+        else:  # 서보 스크류 드라이버
+            parts += [cyl([0.8, 0.46, 0], 0.065, 0.44, DARK, g=g1), cyl([0.8, 0.18, 0], 0.03, 0.2, "#B5BBC6", g=g1), box([0.8, 0.62, 0.11], [0.1, 0.12, 0.08], ORANGE, g=g1)]
+        groups.append(dict(name=g1, pivot=[rx, 1.36, RZ], anim="sway", yaw0=-math.pi / 2, amp=0.34, speed=1.5, phase=n * 1.7))
+        # 로봇 작업 자리의 리프트 업·스토퍼(지그를 벨트에서 들어 고정한다)
+        parts += [box([rx, 0.62, 0], [0.5, 0.36, 0.5], "#B5BBC6"), box([rx + 0.5, TOP + 0.04, 0.33], [0.08, 0.1, 0.08], YELLOW)]
+    # 융착기 본체와 스크류 자동 공급기
+    parts += [box([RX[0] - 0.95, 0.6, RZ - 0.1], [0.56, 1.2, 0.5], DARK), box([RX[0] - 0.95, 1.0, RZ + 0.16], [0.36, 0.2, 0.02], "#6FB7FF", emit=1.2),
+              box([RX[1] + 0.95, 0.5, RZ - 0.1], [0.5, 1.0, 0.46], CABINET), cyl([RX[1] + 0.95, 1.12, RZ - 0.1], 0.17, 0.24, PROFILE), cyl([RX[1] + 0.95, 1.26, RZ - 0.1], 0.12, 0.04, DARK)]
+    # 4) 셀 틀(알루미늄 프로파일)과 작업등
+    FZ0, FZ1, FH = -1.75, 0.72, 2.45
+    for fx in (-3.3, 0.0, 3.3):
+        parts += [box([fx, FH / 2, FZ0], [0.09, FH, 0.09], PROFILE), box([fx, FH - 0.045, (FZ0 + FZ1) / 2], [0.09, 0.09, FZ1 - FZ0], PROFILE)]
+    for fx in (-3.3, 3.3):
+        parts.append(box([fx, (FH + TOP) / 2 + 0.1, FZ1], [0.09, FH - TOP - 0.2, 0.09], PROFILE))
+    for fz in (FZ0, FZ1):
+        parts.append(box([0, FH - 0.045, fz], [6.69, 0.09, 0.09], PROFILE))
+    parts += [box([-1.65, FH - 0.13, -0.2], [1.5, 0.05, 0.14], LAMP, emit=1.5), box([1.65, FH - 0.13, -0.2], [1.5, 0.05, 0.14], LAMP, emit=1.5)]
+    # 5) 제품 배출부(정렬 지그 + 업/다운 리프트)와 검사용 작업등
+    UX = 5.6
+    parts += station(UX) + jig(at=(UX, TOP, 0), done=True)
+    parts += [box([UX, 1.15, -0.5], [0.07, 2.3, 0.07], PROFILE), box([UX, 2.27, -0.1], [0.07, 0.07, 0.86], PROFILE), box([UX, 2.2, 0.05], [0.9, 0.05, 0.16], LAMP, emit=1.6)]
+    # 6) 검사·포장 작업대와 양품 상자(차례로 쌓인다)
+    PX = 7.6
+    parts += [box([PX, 0.84, -0.55], [1.5, 0.06, 0.9], CREAM), box([PX, 0.87, -0.55], [0.8, 0.02, 0.5], "#F4F3EF")]
+    for sx_ in (-0.68, 0.68):
+        for sz_ in (-0.93, -0.17):
+            parts.append(box([PX + sx_, 0.41, sz_], [0.07, 0.82, 0.07], PROFILE))
+    parts.append(box([PX, 0.08, 1.25], [1.6, 0.16, 1.2], PALLET))
+    n_crate = 0
+    for cy in (0.36, 0.78):
+        for cx in (PX - 0.37, PX + 0.37):
+            name = f"crate{n_crate}"
+            parts.append(box([cx, cy, 1.25], [0.66, 0.4, 0.95], CRATE, g=name))
+            groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=n_crate, count=4, period=12.0, keep=2))
+            n_crate += 1
+    # 7) 조작반과 경광등
+    parts += [box([0.0, 0.9, -2.45], [0.9, 1.8, 0.45], CABINET), box([0.0, 1.32, -2.215], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
+              cyl([0.3, 1.93, -2.45], 0.04, 0.26, PROFILE), cyl([0.3, 2.11, -2.45], 0.07, 0.1, RED), cyl([0.3, 2.21, -2.45], 0.07, 0.1, YELLOW), cyl([0.3, 2.31, -2.45], 0.07, 0.1, "#58C776", emit=1.3)]
+
+    FLOOR = dict(x0=-9.6, x1=8.9, z0=-3.2, z1=2.7)
+    STATIONS = {
+        "overview": dict(label="전체 라인", anchor=[0.0, 1.0, 0.0], target=[-0.2, 0.9, 0.0], az=-0.32, el=0.44, radius=24.0),
+        "load": dict(label="소재 공급", anchor=[LX_, TOP + 0.34, 0.0], target=[LX_ - 0.5, 0.9, 0.3], az=-0.58, el=0.42, radius=10.5),
+        "convey": dict(label="지그 이송", anchor=[-3.6, TOP + 0.3, 0.0], target=[-3.4, 0.9, 0.0], az=-0.22, el=0.52, radius=9.5),
+        "weld": dict(label="초음파 융착", anchor=[RX[0], 1.5, -0.25], target=[RX[0], 1.2, -0.3], az=0.38, el=0.36, radius=9.0),
+        "screw": dict(label="스크류 체결", anchor=[RX[1], 1.5, -0.25], target=[RX[1], 1.2, -0.3], az=-0.34, el=0.36, radius=9.0),
+        "unload": dict(label="제품 배출", anchor=[UX, TOP + 0.34, 0.0], target=[UX + 0.2, 0.95, 0.1], az=0.46, el=0.42, radius=10.0),
+        "pack": dict(label="검사·적재", anchor=[PX, 0.95, -0.5], target=[PX - 0.5, 0.7, 0.3], az=0.6, el=0.48, radius=10.5),
+        "panel": dict(label="조작반", anchor=[0.0, 1.9, -2.45], target=[0.0, 1.0, -1.4], az=-0.15, el=0.40, radius=9.5),
+    }
+else:
+    sys.exit(f'알 수 없는 라인 모형: {LINE_KIND} (쓸 수 있는 모형: inspect · assembly)')
 
 # 3D 화면 진행표: 구간마다 3D 모형을 얼마나 진하게 보일지와 카메라 열쇠 장면을 적는다(Python 손그림 3D가 따른다).
 SHOW3D, CAM_KEYS, CALLOUTS, MARKERS = [], [], [], []

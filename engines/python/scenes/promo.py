@@ -169,7 +169,7 @@ def group_xf(g, t):
     if kind == "convey":
         px = g["x_from"] + (g["phase"] + g["speed"] * t) % (g["x_to"] - g["x_from"])
     elif kind == "sway":
-        a = g["amp"] * math.sin(t * g["speed"] + g.get("phase", 0.0))
+        a = g.get("yaw0", 0.0) + g["amp"] * math.sin(t * g["speed"] + g.get("phase", 0.0))
     elif kind == "spin":
         a = t * g["speed"]
     elif kind == "slide":  # 실린더처럼 앞뒤로 오간다
