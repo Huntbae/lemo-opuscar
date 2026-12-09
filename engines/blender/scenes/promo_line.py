@@ -340,6 +340,7 @@ for lx in (-15.0, -9.0, -3.0, 3.0, 9.0, 15.0):
         light.shadow_soft_size = 0.35
         light.color = (1.0, 0.97, 0.92)
         light.specular_factor = 0.25  # 바닥에 동그란 흰 점으로 찍히지 않게
+        light.use_shadow = abs(lz + 1.0) < 0.1 and abs(lx) < 13  # 그림자는 라인 바로 위 줄만(그림자 버퍼와 렌더 시간을 아낀다)
         for attr, val in (("use_shadow_jitter", True), ("shadow_jitter_overblur", 8.0)):
             if hasattr(light, attr):
                 setattr(light, attr, val)
@@ -621,6 +622,7 @@ def build_robot(p):
         ld = bpy.data.lights.new(p["id"] + "_arc", "POINT")
         ld.color = (0.62, 0.8, 1.0) if tool == "co2" else (1.0, 0.62, 0.28)
         ld.shadow_soft_size = 0.05
+        ld.use_shadow = False
         lamp = bpy.data.objects.new(p["id"] + "_arc", ld)
         scene.collection.objects.link(lamp)
     ROBOTS.append(dict(p=p, base=(bxs, -bzs), j1=j1, j2=j2, j3=j3, wr=wr, sh=sh, L1=L1, L2=L2, tool=tool, tool_len=tool_len, tip_x=tip_x, sparks=sparks, lamp=lamp, carried=carried))
@@ -1022,7 +1024,7 @@ def pose_robots(t, frame_no):
 
         flick = 0.55 + 0.45 * rnd()
         R["lamp"].location = (tipx, tipy, tipz + 0.05)
-        R["lamp"].data.energy = (float(os.environ.get("CV_PLATE_ARC", 160)) * (2.2 if co2 else 1.0) * flick) if flash else 0.0
+        R["lamp"].data.energy = (float(os.environ.get("CV_PLATE_ARC", 160)) * (1.3 if co2 else 1.0) * flick) if flash else 0.0
         for o in R["sparks"]:
             if not flash:
                 o.location = (0, 0, -50)
@@ -1111,7 +1113,7 @@ engine = ctx.engine
 if engine == "auto":
     engine = "eevee" if cv._has_gpu_for_eevee() else "cycles"
 if not ctx.samples:
-    ctx.samples = int(os.environ.get("CV_PLATE_SAMPLES", 0)) or (32 if engine == "eevee" else 24)
+    ctx.samples = int(os.environ.get("CV_PLATE_SAMPLES", 0)) or (24 if engine == "eevee" else 24)
 used = cv._use_eevee(ctx) if engine == "eevee" else cv._use_cycles(ctx)
 try:
     scene.view_settings.view_transform = "AgX"
@@ -1120,7 +1122,7 @@ except Exception:  # noqa: BLE001
     pass
 scene.view_settings.exposure = float(os.environ.get("CV_PLATE_EXPOSURE", -0.15))
 ee = scene.eevee
-for attr, val in (("use_shadow_jitter_viewport", True), ("shadow_ray_count", 2), ("shadow_step_count", 8), ("use_fast_gi", True), ("fast_gi_distance", 6.0), ("gi_diffuse_bounces", 2)):
+for attr, val in (("shadow_pool_size", "1024"), ("shadow_ray_count", 1), ("shadow_step_count", 6), ("use_fast_gi", True), ("fast_gi_distance", 6.0)):
     if hasattr(ee, attr):
         try:
             setattr(ee, attr, val)
