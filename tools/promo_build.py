@@ -203,6 +203,7 @@ parts, groups = [], []
 # 라인 모형은 내용 파일의 "line" 으로 고른다.
 #   inspect  (기본) 호퍼·피더·컨베이어·비전/레이저 검사·협동로봇 적재 라인
 #   assembly 지그 컨베이어 + 협동로봇 2대(융착·스크류 체결) 조립 셀. 양 끝에서 작업자가 넣고 꺼낸다.
+#   weld     산업용 로봇 용접 라인: 용접 셀 5곳(스폿·스터드·CO2) + 언로딩·팔레트 적재. "line_renewed" 에 적은 셀의 로봇에 파란 띠.
 LINE_KIND = C.get("line", "inspect")
 if LINE_KIND == "inspect":
     # 0) 원자재 상자 더미(라인 앞쪽 왼편)
@@ -385,8 +386,97 @@ elif LINE_KIND == "assembly":
         "pack": dict(label="검사·적재", anchor=[PX, 0.95, -0.5], target=[PX - 0.5, 0.7, 0.3], az=0.6, el=0.48, radius=10.5),
         "panel": dict(label="조작반", anchor=[0.0, 1.9, -2.45], target=[0.0, 1.0, -1.4], az=-0.15, el=0.40, radius=9.5),
     }
+elif LINE_KIND == "weld":
+    ROBOT, SHEET, COPPER, JIGBASE, TAG = "#E8642C", "#D5D9DE", "#B87333", "#5B6470", "#4472C4"
+    WX = [-6.6, -3.9, -1.2, 1.5, 4.2]  # 용접 셀 다섯 곳(메인 조립 · 스폿 · 스터드 · 보강 · 최종)
+    WNAME = ["main", "spot", "stud", "respot", "final"]
+    RENEW = set(C.get("line_renewed", ["spot", "stud", "respot"]))  # 새로 넣은(재제조) 로봇: 받침에 파란 띠를 두른다
+    JZ, RZ = 0.45, -1.1
+
+    def robot(cx, name, tool, phase, amp=0.3):
+        """6축 산업용 로봇: 받침 + 몸통 + 어깨, 팔(묶음)은 지그 쪽을 향해 좌우로 조금씩 움직인다."""
+        g1 = "arm_" + name
+        out = [box([cx, 0.11, RZ], [0.8, 0.22, 0.8], DARK), cyl([cx, 0.5, RZ], 0.3, 0.56, ROBOT), sph([cx, 0.86, RZ], 0.27, ROBOT)]
+        if name in RENEW:
+            out += [cyl([cx, 0.27, RZ], 0.42, 0.1, TAG), cyl([cx, 0.8, RZ], 0.315, 0.07, TAG)]
+        out += [cyl([0, 0.5, 0], 0.13, 1.0, ROBOT, g=g1), sph([0, 1.02, 0], 0.2, ROBOT, g=g1), box([-0.18, 0.9, 0], [0.22, 0.3, 0.3], DARK, g=g1),
+                cyl([0.56, 1.02, 0], 0.11, 1.12, ROBOT, axis="x", g=g1), sph([1.12, 1.02, 0], 0.15, DARK, g=g1)]
+        if tool == "spot":  # 스폿 건: 집게 모양 몸체 + 구리 전극
+            out += [box([1.12, 0.72, 0], [0.2, 0.5, 0.34], DARK, g=g1), box([1.12, 0.44, 0.13], [0.1, 0.2, 0.08], JIGBASE, g=g1), cyl([1.12, 0.36, 0], 0.04, 0.24, COPPER, g=g1)]
+        elif tool == "stud":  # 스터드 건
+            out += [cyl([1.12, 0.66, 0], 0.085, 0.56, DARK, g=g1), cyl([1.12, 0.33, 0], 0.035, 0.14, "#B5BBC6", g=g1), box([1.12, 0.8, 0.13], [0.12, 0.16, 0.1], YELLOW, g=g1)]
+        elif tool == "co2":  # CO2 용접 토치
+            out += [cyl([1.12, 0.7, 0], 0.06, 0.5, DARK, g=g1), cyl([1.12, 0.4, 0], 0.03, 0.2, COPPER, g=g1), cyl([1.0, 0.9, 0], 0.035, 0.3, DARK, axis="x", g=g1)]
+        else:  # 핸들링 그리퍼(판을 잡고 있다)
+            out += [box([1.12, 0.78, 0], [0.12, 0.3, 0.12], DARK, g=g1), box([1.12, 0.62, 0], [0.9, 0.05, 0.7], JIGBASE, g=g1), box([1.12, 0.55, 0], [1.0, 0.04, 0.78], SHEET, g=g1)]
+        groups.append(dict(name=g1, pivot=[cx, 0.86, RZ], anim="sway", yaw0=-math.pi / 2, amp=amp, speed=1.25, phase=phase))
+        return out
+
+    def jig(cx, hump=True):
+        """용접 지그: 받침 + 윗판 + 노란 클램프 + 은색 차체 판."""
+        out = [box([cx, 0.3, JZ], [1.5, 0.6, 1.05], JIGBASE), box([cx, 0.64, JZ], [1.7, 0.08, 1.2], STEEL), box([cx, 0.725, JZ], [1.36, 0.05, 0.94], SHEET)]
+        if hump:
+            out.append(box([cx, 0.79, JZ], [1.36, 0.1, 0.26], SHEET))
+        for sx_ in (-0.76, 0.76):
+            for sz_ in (-0.5, 0.5):
+                out.append(box([cx + sx_, 0.79, JZ + sz_], [0.12, 0.22, 0.12], YELLOW))
+        return out
+
+    # 0) 소물 부품 공급 선반
+    parts += [box([-8.75, 0.75, 1.0], [0.08, 1.5, 0.08], STEEL), box([-7.85, 0.75, 1.0], [0.08, 1.5, 0.08], STEEL), box([-8.75, 0.75, 1.7], [0.08, 1.5, 0.08], STEEL), box([-7.85, 0.75, 1.7], [0.08, 1.5, 0.08], STEEL),
+              box([-8.3, 0.45, 1.35], [1.0, 0.05, 0.8], STEEL), box([-8.3, 1.0, 1.35], [1.0, 0.05, 0.8], STEEL),
+              box([-8.52, 0.63, 1.35], [0.4, 0.3, 0.6], CRATE), box([-8.08, 0.63, 1.35], [0.4, 0.3, 0.6], CRATE), box([-8.3, 1.18, 1.35], [0.4, 0.3, 0.6], CRATE)]
+    # 1~5) 용접 셀: 로봇 + 지그 + 용접 불꽃
+    tools_ = ["spot", "spot", "stud", "spot", "co2"]
+    for i, (cx, name) in enumerate(zip(WX, WNAME)):
+        parts += jig(cx) + robot(cx, name, tools_[i], phase=i * 1.3)
+        sp = f"spark_{name}"
+        parts.append(sph([cx + (0.1 if i % 2 else -0.1), 0.9, JZ - 0.38], 0.07, "#BFE4FF" if tools_[i] == "co2" else "#FFE9A8", emit=2.4, g=sp))
+        groups.append(dict(name=sp, pivot=[0, 0, 0], anim="blink", speed=1.7 + 0.23 * i, duty=0.32))
+    # 셀 사이 이송 레일과 로딩/언로딩 장치(판을 실은 대차가 오간다)
+    parts.append(box([(WX[0] + WX[-1]) / 2, 0.2, JZ + 0.72], [WX[-1] - WX[0] + 1.6, 0.08, 0.16], STEEL))
+    for k, cx in enumerate((WX[1], WX[2])):
+        gname = f"loader{k}"
+        parts += [box([cx - 1.35, 0.5, JZ], [0.9, 0.08, 0.7], STEEL), box([cx - 1.35, 0.25, JZ], [0.14, 0.5, 0.14], JIGBASE),
+                  box([0, 0, 0], [0.56, 0.1, 0.8], JIGBASE, g=gname), box([0, 0.08, 0], [0.5, 0.05, 0.74], SHEET, g=gname)]
+        groups.append(dict(name=gname, pivot=[cx - 1.55, 0.6, JZ], anim="slide", axis=[1, 0, 0], amp=0.4, speed=1.1 + 0.3 * k))
+    # 스터드 볼트 공급기
+    parts += [box([WX[2] + 0.95, 0.45, RZ - 0.05], [0.44, 0.9, 0.44], CABINET), cyl([WX[2] + 0.95, 1.0, RZ - 0.05], 0.2, 0.2, STEEL), cyl([WX[2] + 0.95, 1.11, RZ - 0.05], 0.15, 0.03, DARK)]
+    # 6) 언로딩 · 검사 · 팔레트 적재
+    UX, PX = 6.6, 8.1
+    parts += jig(UX, hump=False) + robot(UX, "unload", "grip", phase=2.1, amp=0.42)
+    parts += [box([UX - 0.55, 0.86, JZ + 0.5], [0.1, 0.24, 0.1], TAG), box([UX + 0.55, 0.86, JZ + 0.5], [0.1, 0.24, 0.1], TAG), box([UX, 0.86, JZ - 0.5], [0.1, 0.24, 0.1], TAG)]  # 치수·사양 확인 센서
+    parts += [box([PX, 0.08, JZ], [1.2, 0.16, 1.5], PALLET), box([PX - 0.55, 0.75, JZ - 0.7], [0.07, 1.2, 0.07], CRATE), box([PX + 0.55, 0.75, JZ - 0.7], [0.07, 1.2, 0.07], CRATE),
+              box([PX - 0.55, 0.75, JZ + 0.7], [0.07, 1.2, 0.07], CRATE), box([PX + 0.55, 0.75, JZ + 0.7], [0.07, 1.2, 0.07], CRATE), box([PX, 1.33, JZ - 0.7], [1.17, 0.07, 0.07], CRATE), box([PX, 1.33, JZ + 0.7], [1.17, 0.07, 0.07], CRATE)]
+    for k in range(6):  # 세워서 싣는 완성품(차례로 찬다)
+        name = f"sheet{k}"
+        parts.append(box([PX - 0.4 + k * 0.16, 0.72, JZ], [0.05, 1.05, 1.22], SHEET, g=name))
+        groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=k, count=6, period=13.0, keep=2))
+    # 7) 제어반 · 조작반 · 경광등
+    for cx in (WX[1] - 1.35, WX[3] + 1.35):
+        parts += [box([cx, 0.95, -2.75], [0.9, 1.9, 0.5], CABINET), box([cx, 1.4, -2.49], [0.44, 0.28, 0.03], "#6FB7FF", emit=1.2),
+                  cyl([cx + 0.3, 2.03, -2.75], 0.04, 0.26, STEEL), cyl([cx + 0.3, 2.21, -2.75], 0.07, 0.1, RED), cyl([cx + 0.3, 2.31, -2.75], 0.07, 0.1, YELLOW), cyl([cx + 0.3, 2.41, -2.75], 0.07, 0.1, "#58C776", emit=1.3)]
+    parts += [box([WX[0] - 1.3, 0.55, 1.75], [0.08, 1.1, 0.08], STEEL), box([WX[0] - 1.3, 1.2, 1.75], [0.5, 0.36, 0.12], CABINET), box([WX[0] - 1.3, 1.2, 1.815], [0.34, 0.22, 0.01], "#6FB7FF", emit=1.2)]
+    # 8) 안전 울타리(뒤쪽 전체와 양 끝), 앞쪽 광전 센서 기둥
+    FX0, FX1, FZ = -7.9, 7.5, -2.2
+    nfp = 8
+    for k in range(nfp + 1):
+        parts.append(box([FX0 + (FX1 - FX0) * k / nfp, 0.7, FZ], [0.08, 1.4, 0.08], YELLOW))
+    for ry in (0.45, 0.9, 1.35):
+        parts.append(box([(FX0 + FX1) / 2, ry, FZ], [FX1 - FX0, 0.05, 0.05], YELLOW))
+    for fx in (FX0, FX1):
+        parts += [box([fx, 0.7, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 1.35, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 0.7, -0.4], [0.08, 1.4, 0.08], YELLOW)]
+    for cx in (WX[0] - 1.35, WX[2] - 1.35, WX[4] + 1.2):
+        parts += [box([cx, 0.6, 1.55], [0.09, 1.2, 0.09], YELLOW), box([cx, 1.0, 1.5], [0.05, 0.3, 0.02], RED, emit=1.0)]
+
+    FLOOR = dict(x0=-9.6, x1=9.1, z0=-3.4, z1=2.7)
+    STATIONS = {"overview": dict(label="전체 라인", anchor=[0.0, 1.0, 0.0], target=[0.0, 0.9, -0.1], az=-0.32, el=0.44, radius=25.0)}
+    for i, (cx, name) in enumerate(zip(WX, WNAME)):
+        STATIONS[name] = dict(label=name, anchor=[cx, 1.55, RZ + 0.75], target=[cx + (0.25 if i % 2 else -0.25), 1.0, -0.2], az=0.36 if i % 2 else -0.4, el=0.38, radius=10.5)
+    STATIONS["pallet"] = dict(label="언로딩·적재", anchor=[UX + 0.6, 1.5, JZ], target=[UX + 0.6, 0.9, 0.0], az=0.5, el=0.42, radius=11.5)
+    STATIONS["panel"] = dict(label="제어반", anchor=[WX[1] - 1.35, 2.0, -2.75], target=[WX[1] - 1.35, 1.0, -1.6], az=-0.15, el=0.40, radius=10.0)
 else:
-    sys.exit(f'알 수 없는 라인 모형: {LINE_KIND} (쓸 수 있는 모형: inspect · assembly)')
+    sys.exit(f'알 수 없는 라인 모형: {LINE_KIND} (쓸 수 있는 모형: inspect · assembly · weld)')
 
 # 3D 화면 진행표: 구간마다 3D 모형을 얼마나 진하게 보일지와 카메라 열쇠 장면을 적는다(Python 손그림 3D가 따른다).
 SHOW3D, CAM_KEYS, CALLOUTS, MARKERS = [], [], [], []

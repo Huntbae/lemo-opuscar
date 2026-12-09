@@ -57,6 +57,7 @@ ffmpeg -i 현장.mp4 -vf "fps=1/3,scale=320:180,drawtext=text='%{pts\:hms}':x=4:
 |---|---|---|
 | `inspect` (기본) | 호퍼 → 볼 피더 → 컨베이어 → 비전·레이저 검사 → 협동로봇 적재 | `hopper` `feeder` `vision` `laser` `sort` `robot` `pallet` `panel` |
 | `assembly` | 지그 컨베이어 + 협동로봇 2대(융착·체결) 조립 셀, 양 끝에서 작업자가 넣고 꺼냄 | `load` `convey` `weld` `screw` `unload` `pack` `panel` |
+| `weld` | 산업용 로봇 용접 라인: 용접 셀 5곳 + 언로딩·팔레트 적재. `"line_renewed"`에 적은 셀의 로봇에 파란 띠 | `main` `spot` `stud` `respot` `final` `pallet` `panel` |
 
 새 모형은 `tools/promo_build.py`의 라인 모형 부분에 상자·원기둥·공(`box`·`cyl`·`sph`)으로 설비를 쌓고, 설비마다 `STATIONS`에 안내선이 가리킬 점과 카메라 자리를 적으면 된다. 움직임은 묶음(`groups`)으로 준다: `spin`·`sway`(`yaw0`로 팔이 향할 방향)·`convey`·`slide`·`blink`·`fill`.
 

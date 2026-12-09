@@ -164,7 +164,7 @@ cv promo <내용.json> --draft            # 초안(해상도 절반, 15fps)
 ### 긴 틀(2~3분)과 제작 방법론
 
 - 내용 파일에 `"sections"` 목록을 적으면 2~3분짜리 긴 영상이 됩니다(`docs/promo-long.example.json`). 구간 종류: intro · cards · footage · flow · tour · compare · list · kpi · closing.
-- 3D 라인 모형은 내용 파일의 `"line"`으로 고릅니다: `inspect`(검사·적재 라인, 기본) · `assembly`(지그 컨베이어 + 협동로봇 2대 조립 셀).
+- 3D 라인 모형은 내용 파일의 `"line"`으로 고릅니다: `inspect`(검사·적재 라인, 기본) · `assembly`(지그 컨베이어 + 협동로봇 2대 조립 셀) · `weld`(산업용 로봇 용접 라인).
 - 3D 구간을 Blender 실사풍 배경판으로 바꾸려면 `--real3d`(바로 렌더) 또는 `--plates <폴더>`(미리 뽑은 배경판)를 씁니다. Blender를 직접 띄울 수 없는 환경에서는 `tools/plate_queue.py`를 Blender에서 한 번 실행해 두고 작업 파일을 대기열에 놓습니다.
 - 낭독 음성과 배경음악은 `tools/promo_voice.py` · `tools/bgm_synth.py` · `tools/promo_audio.py`로 입힙니다.
 - 자료 읽기부터 점검 목록까지의 **작업 순서와 판단 기준**은 `docs/promo-workflow.md`에 정리했습니다.
