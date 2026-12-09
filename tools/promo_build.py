@@ -205,28 +205,49 @@ parts, groups = [], []
 #   assembly 지그 컨베이어 + 협동로봇 2대(융착·스크류 체결) 조립 셀. 양 끝에서 작업자가 넣고 꺼낸다.
 #   weld     산업용 로봇 용접 라인: 용접 셀 5곳(스폿·스터드·CO2) + 언로딩·팔레트 적재. "line_renewed" 에 적은 셀의 로봇에 파란 띠.
 LINE_KIND = C.get("line", "inspect")
+PROPS = []  # 실사 렌더(Blender)가 단순 도형 대신 구체적인 설비를 세울 자리. 다른 엔진은 도형을 그대로 그린다.
+
+
+def tag(items, pid):
+    """이 도형들이 어느 설비(prop)에 속하는지 적어 둔다."""
+    for it in items:
+        it["prop"] = pid
+    return items
+
+
+def yaw_to(bx_, bz_, tx_, tz_):
+    """(bx, bz)에서 (tx, tz)를 바라보는 방향각과 거리(설계도의 회전 규칙: +x가 (cos a, 0, -sin a)로 돈다)."""
+    return math.atan2(-(tz_ - bz_), tx_ - bx_), math.hypot(tx_ - bx_, tz_ - bz_)
+
 if LINE_KIND == "inspect":
     # 0) 원자재 상자 더미(라인 앞쪽 왼편)
     parts += [box([-8.3, 0.08, 1.35], [1.6, 0.16, 1.2], PALLET), box([-8.66, 0.36, 1.35], [0.66, 0.4, 0.95], CRATE), box([-7.94, 0.36, 1.35], [0.66, 0.4, 0.95], CRATE),
               box([-8.66, 0.78, 1.35], [0.66, 0.4, 0.95], CRATE)]
     # 1) 호퍼(소재를 쏟아 넣는 통)와 올림 벨트
     HX = -6.6
+    hop = []
     for sx_ in (-0.55, 0.55):
         for sz_ in (-0.5, 0.5):
-            parts.append(box([HX + sx_, 0.55, sz_], [0.1, 1.1, 0.1], STEEL))
-    parts += [box([HX, 0.95, 0], [0.8, 0.3, 0.8], STEEL), box([HX, 1.55, 0], [1.4, 0.9, 1.3], STEEL), box([HX, 2.005, 0], [1.2, 0.03, 1.1], DARK),
-              box([HX + 1.05, 1.3, 0], [0.9, 0.08, 0.45], BELT), box([HX + 1.2, 0.62, 0], [0.12, 1.24, 0.12], STEEL)]
+            hop.append(box([HX + sx_, 0.55, sz_], [0.1, 1.1, 0.1], STEEL))
+    hop += [box([HX, 0.95, 0], [0.8, 0.3, 0.8], STEEL), box([HX, 1.55, 0], [1.4, 0.9, 1.3], STEEL), box([HX, 2.005, 0], [1.2, 0.03, 1.1], DARK),
+            box([HX + 1.05, 1.3, 0], [0.9, 0.08, 0.45], BELT), box([HX + 1.2, 0.62, 0], [0.12, 1.24, 0.12], STEEL)]
+    parts += tag(hop, "hopper")
+    PROPS.append(dict(id="hopper", kind="hopper", pos=[HX, 0.0, 0.0], size=[1.4, 1.3], top=2.0, outlet=1.02, lift_top=1.66, lift_len=1.1))
     # 2) 볼 피더(부품을 한 줄로 정렬해 내보내는 통)와 직선 피더
     FX = -4.4
-    parts += [cyl([FX, 0.45, 0], 0.5, 0.9, CREAM), cyl([FX, 1.05, 0], 1.05, 0.34, GREEN), cyl([0, -0.06, 0], 0.9, 0.08, DARK, g="bowl"),
+    parts += tag([cyl([FX, 0.45, 0], 0.5, 0.9, CREAM), cyl([FX, 1.05, 0], 1.05, 0.34, GREEN)], "bowl")
+    PROPS.append(dict(id="bowl", kind="bowlfeeder", pos=[FX, 0.0, 0.0], r=1.05, floor_y=1.25, rim_y=1.48))
+    parts += [cyl([0, -0.06, 0], 0.9, 0.08, DARK, g="bowl"),
               box([0.45, 0.0, 0.0], [0.28, 0.06, 0.12], STEEL, g="bowl"), box([-0.3, 0.0, 0.5], [0.28, 0.06, 0.12], STEEL, g="bowl", yaw=1.0), box([-0.2, 0.0, -0.55], [0.28, 0.06, 0.12], STEEL, g="bowl", yaw=2.2),
               box([FX + 1.5, 1.0, 0], [1.0, 0.07, 0.22], STEEL), box([FX + 1.5, 0.48, 0], [0.3, 0.96, 0.3], CREAM)]
     groups.append(dict(name="bowl", pivot=[FX, 1.27, 0], anim="spin", speed=0.9))
     # 3) 컨베이어
     CX0, CX1 = -2.6, 4.0
-    parts += [box([(CX0 + CX1) / 2, 0.86, 0], [CX1 - CX0, 0.12, 0.7], STEEL), box([(CX0 + CX1) / 2, 0.935, 0], [CX1 - CX0 - 0.1, 0.03, 0.5], BELT)]
+    conv = [box([(CX0 + CX1) / 2, 0.86, 0], [CX1 - CX0, 0.12, 0.7], STEEL), box([(CX0 + CX1) / 2, 0.935, 0], [CX1 - CX0 - 0.1, 0.03, 0.5], BELT)]
     for x in (-2.2, -0.1, 1.9, 3.7):
-        parts += [box([x, 0.4, 0.28], [0.1, 0.8, 0.1], STEEL), box([x, 0.4, -0.28], [0.1, 0.8, 0.1], STEEL)]
+        conv += [box([x, 0.4, 0.28], [0.1, 0.8, 0.1], STEEL), box([x, 0.4, -0.28], [0.1, 0.8, 0.1], STEEL)]
+    parts += tag(conv, "conveyor")
+    PROPS.append(dict(id="conveyor", kind="conveyor", x0=CX0, x1=CX1, z=0.0, top=0.95, width=0.7, legs=[-2.2, -0.1, 1.9, 3.7]))
     for i in range(8):  # 벨트 위를 흘러가는 부품
         name = f"part{i}"
         parts.append(box([0, 0, 0], [0.3, 0.07, 0.2], DARK, g=name))
@@ -250,10 +271,15 @@ if LINE_KIND == "inspect":
     BX = 4.8
     for n, (bz, ph) in enumerate([(1.05, 0.0), (-1.05, math.pi)]):
         g1 = f"armA{n}"
-        parts += [cyl([BX, 0.5, bz], 0.2, 1.0, CREAM), cyl([BX, 1.04, bz], 0.24, 0.1, STEEL), sph([BX, 1.16, bz], 0.17, ORANGE),
-                  cyl([0, 0.55, 0], 0.09, 1.1, "#F4F3EF", g=g1), sph([0, 1.1, 0], 0.14, ORANGE, g=g1),
-                  cyl([0.42, 1.1, 0], 0.075, 0.85, "#F4F3EF", axis="x", g=g1), sph([0.85, 1.1, 0], 0.11, ORANGE, g=g1), box([0.85, 0.9, 0], [0.22, 0.28, 0.18], DARK, g=g1)]
+        parts += [cyl([BX, 0.5, bz], 0.2, 1.0, CREAM), cyl([BX, 1.04, bz], 0.24, 0.1, STEEL)]
+        parts += tag([sph([BX, 1.16, bz], 0.17, ORANGE),
+                      cyl([0, 0.55, 0], 0.09, 1.1, "#F4F3EF", g=g1), sph([0, 1.1, 0], 0.14, ORANGE, g=g1),
+                      cyl([0.42, 1.1, 0], 0.075, 0.85, "#F4F3EF", axis="x", g=g1), sph([0.85, 1.1, 0], 0.11, ORANGE, g=g1), box([0.85, 0.9, 0], [0.22, 0.28, 0.18], DARK, g=g1)], f"cobot{n}")
         groups.append(dict(name=g1, pivot=[BX, 1.16, bz], anim="sway", amp=0.9, speed=1.3, phase=ph))
+        a0, r0 = yaw_to(BX, bz, 3.88, 0.0)  # 컨베이어 끝에서 집어
+        a1, r1 = yaw_to(BX, bz, 6.42, 0.5 if bz > 0 else -0.5)  # 팔레트 위 상자에 놓는다
+        PROPS.append(dict(id=f"cobot{n}", kind="cobot", base=[BX, 1.09, bz], shoulder_y=1.3, l1=0.92, l2=0.88, tool="vacuum", mode="pick", accent=ORANGE,
+                          a_from=a0, a_to=a1, r_from=r0, r_to=r1, h_from=1.17, h_to=1.25, phase=ph, carry=[0.36, 0.2, 0.26]))
     # 8) 적재 팔레트(상자가 차례로 쌓인다)
     PX = 6.9
     parts.append(box([PX, 0.08, 0], [1.7, 0.16, 2.0], PALLET))
@@ -266,13 +292,17 @@ if LINE_KIND == "inspect":
                 groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=n_crate, count=8, period=14.0, keep=3))
                 n_crate += 1
     # 9) 제어반과 경광등
-    parts += [box([2.9, 0.9, -2.05], [0.9, 1.8, 0.5], CABINET), box([2.9, 1.32, -1.79], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
-              cyl([3.2, 1.93, -2.05], 0.04, 0.26, STEEL), cyl([3.2, 2.11, -2.05], 0.07, 0.1, RED), cyl([3.2, 2.21, -2.05], 0.07, 0.1, YELLOW), cyl([3.2, 2.31, -2.05], 0.07, 0.1, "#58C776", emit=1.3)]
+    parts += tag([box([2.9, 0.9, -2.05], [0.9, 1.8, 0.5], CABINET), box([2.9, 1.32, -1.79], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
+                  cyl([3.2, 1.93, -2.05], 0.04, 0.26, STEEL), cyl([3.2, 2.11, -2.05], 0.07, 0.1, RED), cyl([3.2, 2.21, -2.05], 0.07, 0.1, YELLOW), cyl([3.2, 2.31, -2.05], 0.07, 0.1, "#58C776", emit=1.3)], "cabinet")
+    PROPS.append(dict(id="cabinet", kind="cabinet", pos=[2.9, 0.0, -2.05], size=[0.9, 1.8, 0.5]))
     # 10) 안전 울타리(뒤쪽과 오른쪽)
+    fence = []
     for px_, pz_ in ((3.9, -2.3), (6.0, -2.3), (8.1, -2.3), (8.1, 0.0), (8.1, 2.3)):
-        parts.append(box([px_, 0.6, pz_], [0.08, 1.2, 0.08], YELLOW))
+        fence.append(box([px_, 0.6, pz_], [0.08, 1.2, 0.08], YELLOW))
     for ry in (0.55, 1.1):
-        parts += [box([6.0, ry, -2.3], [4.2, 0.05, 0.05], YELLOW), box([8.1, ry, 0.0], [0.05, 0.05, 4.6], YELLOW)]
+        fence += [box([6.0, ry, -2.3], [4.2, 0.05, 0.05], YELLOW), box([8.1, ry, 0.0], [0.05, 0.05, 4.6], YELLOW)]
+    parts += tag(fence, "fence")
+    PROPS.append(dict(id="fence", kind="fence", h=1.6, segments=[[[3.9, -2.3], [8.1, -2.3]], [[8.1, -2.3], [8.1, 2.3]]]))
 
     FLOOR = dict(x0=-9.6, x1=8.9, z0=-3.0, z1=2.7)
     # 공정 위치: 안내선이 가리킬 점(anchor)과 그 공정을 비출 카메라(target·az·el·radius)
@@ -317,10 +347,12 @@ elif LINE_KIND == "assembly":
     LX_ = -5.6
     parts += station(LX_) + jig(at=(LX_, TOP, 0))
     # 2) 지그 이송 컨베이어
-    parts += [box([(CX0 + CX1) / 2, TOP - 0.09, 0], [CX1 - CX0, 0.12, 0.78], PROFILE), box([(CX0 + CX1) / 2, TOP - 0.015, 0], [CX1 - CX0 - 0.1, 0.03, 0.56], BELT),
-              box([(CX0 + CX1) / 2, 0.3, 0], [CX1 - CX0 - 0.4, 0.06, 0.6], PROFILE)]
+    conv = [box([(CX0 + CX1) / 2, TOP - 0.09, 0], [CX1 - CX0, 0.12, 0.78], PROFILE), box([(CX0 + CX1) / 2, TOP - 0.015, 0], [CX1 - CX0 - 0.1, 0.03, 0.56], BELT),
+            box([(CX0 + CX1) / 2, 0.3, 0], [CX1 - CX0 - 0.4, 0.06, 0.6], PROFILE)]
     for x in (-4.2, -2.1, 0.0, 2.1, 4.2):
-        parts += [box([x, 0.43, 0.33], [0.08, 0.86, 0.08], PROFILE), box([x, 0.43, -0.33], [0.08, 0.86, 0.08], PROFILE)]
+        conv += [box([x, 0.43, 0.33], [0.08, 0.86, 0.08], PROFILE), box([x, 0.43, -0.33], [0.08, 0.86, 0.08], PROFILE)]
+    parts += tag(conv, "conveyor")
+    PROPS.append(dict(id="conveyor", kind="conveyor", x0=CX0, x1=CX1, z=0.0, top=TOP, width=0.78, legs=[-4.2, -2.1, 0.0, 2.1, 4.2], shelf=0.3))
     for i in range(6):  # 컨베이어 위를 흘러가는 지그
         name = f"jig{i}"
         parts += jig(g=name, done=False)
@@ -330,15 +362,18 @@ elif LINE_KIND == "assembly":
     RZ = -1.02
     for n, rx in enumerate(RX):
         g1 = f"arm{n}"
-        parts += [box([rx, 0.5, RZ], [0.74, 1.0, 0.7], CABINET), box([rx, 0.55, RZ + 0.355], [0.56, 0.62, 0.02], GREEN), box([rx, 1.03, RZ], [0.8, 0.06, 0.76], PROFILE),
-                  cyl([rx, 1.17, RZ], 0.19, 0.22, WHITE_ARM), sph([rx, 1.36, RZ], 0.17, WHITE_ARM),
-                  cyl([0, 0.36, 0], 0.085, 0.72, WHITE_ARM, g=g1), sph([0, 0.74, 0], 0.14, WHITE_ARM, g=g1), cyl([0, 0.74, 0], 0.145, 0.05, "#4472C4", g=g1),
-                  cyl([0.4, 0.74, 0], 0.07, 0.8, WHITE_ARM, axis="x", g=g1), sph([0.8, 0.74, 0], 0.105, WHITE_ARM, g=g1)]
+        parts += [box([rx, 0.5, RZ], [0.74, 1.0, 0.7], CABINET), box([rx, 0.55, RZ + 0.355], [0.56, 0.62, 0.02], GREEN), box([rx, 1.03, RZ], [0.8, 0.06, 0.76], PROFILE)]
+        arm = [cyl([rx, 1.17, RZ], 0.19, 0.22, WHITE_ARM), sph([rx, 1.36, RZ], 0.17, WHITE_ARM),
+               cyl([0, 0.36, 0], 0.085, 0.72, WHITE_ARM, g=g1), sph([0, 0.74, 0], 0.14, WHITE_ARM, g=g1), cyl([0, 0.74, 0], 0.145, 0.05, "#4472C4", g=g1),
+               cyl([0.4, 0.74, 0], 0.07, 0.8, WHITE_ARM, axis="x", g=g1), sph([0.8, 0.74, 0], 0.105, WHITE_ARM, g=g1)]
         if n == 0:  # 초음파 융착 혼
-            parts += [box([0.8, 0.5, 0], [0.16, 0.36, 0.16], DARK, g=g1), cyl([0.8, 0.24, 0], 0.06, 0.2, PROFILE, g=g1), cyl([0.8, 0.1, 0], 0.03, 0.12, YELLOW, g=g1)]
+            arm += [box([0.8, 0.5, 0], [0.16, 0.36, 0.16], DARK, g=g1), cyl([0.8, 0.24, 0], 0.06, 0.2, PROFILE, g=g1), cyl([0.8, 0.1, 0], 0.03, 0.12, YELLOW, g=g1)]
         else:  # 서보 스크류 드라이버
-            parts += [cyl([0.8, 0.46, 0], 0.065, 0.44, DARK, g=g1), cyl([0.8, 0.18, 0], 0.03, 0.2, "#B5BBC6", g=g1), box([0.8, 0.62, 0.11], [0.1, 0.12, 0.08], ORANGE, g=g1)]
+            arm += [cyl([0.8, 0.46, 0], 0.065, 0.44, DARK, g=g1), cyl([0.8, 0.18, 0], 0.03, 0.2, "#B5BBC6", g=g1), box([0.8, 0.62, 0.11], [0.1, 0.12, 0.08], ORANGE, g=g1)]
+        parts += tag(arm, f"cobot{n}")
         groups.append(dict(name=g1, pivot=[rx, 1.36, RZ], anim="sway", yaw0=-math.pi / 2, amp=0.34, speed=1.5, phase=n * 1.7))
+        PROPS.append(dict(id=f"cobot{n}", kind="cobot", base=[rx, 1.06, RZ], shoulder_y=1.3, l1=0.66, l2=0.66, tool="horn" if n == 0 else "screw", mode="press", accent="#4472C4",
+                          yaw0=-math.pi / 2, amp=0.16, r=abs(RZ), r_var=0.03, h_down=TOP + 0.305, clear=0.2, rate=0.55, phase=n * 1.7))
         # 로봇 작업 자리의 리프트 업·스토퍼(지그를 벨트에서 들어 고정한다)
         parts += [box([rx, 0.62, 0], [0.5, 0.36, 0.5], "#B5BBC6"), box([rx + 0.5, TOP + 0.04, 0.33], [0.08, 0.1, 0.08], YELLOW)]
     # 융착기 본체와 스크류 자동 공급기
@@ -372,8 +407,9 @@ elif LINE_KIND == "assembly":
             groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=n_crate, count=4, period=12.0, keep=2))
             n_crate += 1
     # 7) 조작반과 경광등
-    parts += [box([0.0, 0.9, -2.45], [0.9, 1.8, 0.45], CABINET), box([0.0, 1.32, -2.215], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
-              cyl([0.3, 1.93, -2.45], 0.04, 0.26, PROFILE), cyl([0.3, 2.11, -2.45], 0.07, 0.1, RED), cyl([0.3, 2.21, -2.45], 0.07, 0.1, YELLOW), cyl([0.3, 2.31, -2.45], 0.07, 0.1, "#58C776", emit=1.3)]
+    parts += tag([box([0.0, 0.9, -2.45], [0.9, 1.8, 0.45], CABINET), box([0.0, 1.32, -2.215], [0.46, 0.3, 0.03], "#6FB7FF", emit=1.2),
+                  cyl([0.3, 1.93, -2.45], 0.04, 0.26, PROFILE), cyl([0.3, 2.11, -2.45], 0.07, 0.1, RED), cyl([0.3, 2.21, -2.45], 0.07, 0.1, YELLOW), cyl([0.3, 2.31, -2.45], 0.07, 0.1, "#58C776", emit=1.3)], "cabinet")
+    PROPS.append(dict(id="cabinet", kind="cabinet", pos=[0.0, 0.0, -2.45], size=[0.9, 1.8, 0.45]))
 
     FLOOR = dict(x0=-9.6, x1=8.9, z0=-3.2, z1=2.7)
     STATIONS = {
@@ -392,7 +428,6 @@ elif LINE_KIND == "weld":
     WNAME = ["main", "spot", "stud", "respot", "final"]
     RENEW = set(C.get("line_renewed", ["spot", "stud", "respot"]))  # 새로 넣은(재제조) 로봇: 받침에 파란 띠를 두른다
     JZ, RZ = 0.45, -1.1
-
     def robot(cx, name, tool, phase, amp=0.3):
         """6축 산업용 로봇: 받침 + 몸통 + 어깨, 팔(묶음)은 지그 쪽을 향해 좌우로 조금씩 움직인다."""
         g1 = "arm_" + name
@@ -410,7 +445,10 @@ elif LINE_KIND == "weld":
         else:  # 핸들링 그리퍼(판을 잡고 있다)
             out += [box([1.12, 0.78, 0], [0.12, 0.3, 0.12], DARK, g=g1), box([1.12, 0.62, 0], [0.9, 0.05, 0.7], JIGBASE, g=g1), box([1.12, 0.55, 0], [1.0, 0.04, 0.78], SHEET, g=g1)]
         groups.append(dict(name=g1, pivot=[cx, 0.86, RZ], anim="sway", yaw0=-math.pi / 2, amp=amp, speed=1.25, phase=phase))
-        return out
+        grip = tool == "grip"
+        PROPS.append(dict(id="robot_" + name, kind="robot6", base=[cx, 0.0, RZ], shoulder_y=0.86, l1=1.15 if grip else 0.95, l2=1.25 if grip else 1.0,
+                          tool=tool, mode="grip" if grip else "weld", yaw0=-math.pi / 2, amp=amp, phase=phase, renewed=name in RENEW, reach_z=JZ, hump=not grip))
+        return tag(out, "robot_" + name)
 
     def jig(cx, hump=True):
         """용접 지그: 받침 + 윗판 + 노란 클램프 + 은색 차체 판."""
@@ -420,7 +458,9 @@ elif LINE_KIND == "weld":
         for sx_ in (-0.76, 0.76):
             for sz_ in (-0.5, 0.5):
                 out.append(box([cx + sx_, 0.79, JZ + sz_], [0.12, 0.22, 0.12], YELLOW))
-        return out
+        pid = f"jig_{cx:+.1f}"
+        PROPS.append(dict(id=pid, kind="weldjig", pos=[cx, 0.0, JZ], size=[1.7, 1.2], hump=hump))
+        return tag(out, pid)
 
     # 0) 소물 부품 공급 선반
     parts += [box([-8.75, 0.75, 1.0], [0.08, 1.5, 0.08], STEEL), box([-7.85, 0.75, 1.0], [0.08, 1.5, 0.08], STEEL), box([-8.75, 0.75, 1.7], [0.08, 1.5, 0.08], STEEL), box([-7.85, 0.75, 1.7], [0.08, 1.5, 0.08], STEEL),
@@ -431,7 +471,7 @@ elif LINE_KIND == "weld":
     for i, (cx, name) in enumerate(zip(WX, WNAME)):
         parts += jig(cx) + robot(cx, name, tools_[i], phase=i * 1.3)
         sp = f"spark_{name}"
-        parts.append(sph([cx + (0.1 if i % 2 else -0.1), 0.9, JZ - 0.38], 0.07, "#BFE4FF" if tools_[i] == "co2" else "#FFE9A8", emit=2.4, g=sp))
+        parts += tag([sph([cx + (0.1 if i % 2 else -0.1), 0.9, JZ - 0.38], 0.07, "#BFE4FF" if tools_[i] == "co2" else "#FFE9A8", emit=2.4, g=sp)], "robot_" + name)
         groups.append(dict(name=sp, pivot=[0, 0, 0], anim="blink", speed=1.7 + 0.23 * i, duty=0.32))
     # 셀 사이 이송 레일과 로딩/언로딩 장치(판을 실은 대차가 오간다)
     parts.append(box([(WX[0] + WX[-1]) / 2, 0.2, JZ + 0.72], [WX[-1] - WX[0] + 1.6, 0.08, 0.16], STEEL))
@@ -454,18 +494,23 @@ elif LINE_KIND == "weld":
         groups.append(dict(name=name, pivot=[0, 0, 0], anim="fill", order=k, count=6, period=13.0, keep=2))
     # 7) 제어반 · 조작반 · 경광등
     for cx in (WX[1] - 1.35, WX[3] + 1.35):
-        parts += [box([cx, 0.95, -2.75], [0.9, 1.9, 0.5], CABINET), box([cx, 1.4, -2.49], [0.44, 0.28, 0.03], "#6FB7FF", emit=1.2),
-                  cyl([cx + 0.3, 2.03, -2.75], 0.04, 0.26, STEEL), cyl([cx + 0.3, 2.21, -2.75], 0.07, 0.1, RED), cyl([cx + 0.3, 2.31, -2.75], 0.07, 0.1, YELLOW), cyl([cx + 0.3, 2.41, -2.75], 0.07, 0.1, "#58C776", emit=1.3)]
+        pid = f"cab_{cx:+.1f}"
+        parts += tag([box([cx, 0.95, -2.75], [0.9, 1.9, 0.5], CABINET), box([cx, 1.4, -2.49], [0.44, 0.28, 0.03], "#6FB7FF", emit=1.2),
+                      cyl([cx + 0.3, 2.03, -2.75], 0.04, 0.26, STEEL), cyl([cx + 0.3, 2.21, -2.75], 0.07, 0.1, RED), cyl([cx + 0.3, 2.31, -2.75], 0.07, 0.1, YELLOW), cyl([cx + 0.3, 2.41, -2.75], 0.07, 0.1, "#58C776", emit=1.3)], pid)
+        PROPS.append(dict(id=pid, kind="cabinet", pos=[cx, 0.0, -2.75], size=[0.9, 1.9, 0.5]))
     parts += [box([WX[0] - 1.3, 0.55, 1.75], [0.08, 1.1, 0.08], STEEL), box([WX[0] - 1.3, 1.2, 1.75], [0.5, 0.36, 0.12], CABINET), box([WX[0] - 1.3, 1.2, 1.815], [0.34, 0.22, 0.01], "#6FB7FF", emit=1.2)]
     # 8) 안전 울타리(뒤쪽 전체와 양 끝), 앞쪽 광전 센서 기둥
     FX0, FX1, FZ = -7.9, 7.5, -2.2
     nfp = 8
+    fence = []
     for k in range(nfp + 1):
-        parts.append(box([FX0 + (FX1 - FX0) * k / nfp, 0.7, FZ], [0.08, 1.4, 0.08], YELLOW))
+        fence.append(box([FX0 + (FX1 - FX0) * k / nfp, 0.7, FZ], [0.08, 1.4, 0.08], YELLOW))
     for ry in (0.45, 0.9, 1.35):
-        parts.append(box([(FX0 + FX1) / 2, ry, FZ], [FX1 - FX0, 0.05, 0.05], YELLOW))
+        fence.append(box([(FX0 + FX1) / 2, ry, FZ], [FX1 - FX0, 0.05, 0.05], YELLOW))
     for fx in (FX0, FX1):
-        parts += [box([fx, 0.7, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 1.35, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 0.7, -0.4], [0.08, 1.4, 0.08], YELLOW)]
+        fence += [box([fx, 0.7, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 1.35, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 0.7, -0.4], [0.08, 1.4, 0.08], YELLOW)]
+    parts += tag(fence, "fence")
+    PROPS.append(dict(id="fence", kind="fence", h=1.9, segments=[[[FX0, FZ], [FX1, FZ]], [[FX0, FZ], [FX0, -0.4]], [[FX1, FZ], [FX1, -0.4]]]))
     for cx in (WX[0] - 1.35, WX[2] - 1.35, WX[4] + 1.2):
         parts += [box([cx, 0.6, 1.55], [0.09, 1.2, 0.09], YELLOW), box([cx, 1.0, 1.5], [0.05, 0.3, 0.02], RED, emit=1.0)]
 
@@ -851,7 +896,7 @@ spec = dict(
     sections=sections, elements=E, clips=clips_out, window=WIN,
     side_view=dict(center_y=0.435, span=19.5, origin_x=-0.4, show=side_show),
     view3d=dict(mode=C.get("python_view", "3d"), alpha=ALPHA_KEYS, clip=[[s["t0"], s["t1"], s["top"]] for s in SHOW3D if s["alpha"] > 0 and s["top"] > 0], camera=CAM_KEYS, callouts=CALLOUTS, markers=MARKERS, floor=FLOOR, fov=30),
-    line3d=dict(parts=parts, groups=groups, camera=dict(target=[-0.4, 1.0, 0], radius=19.0, height=7.4, fov=30, sweep=[-0.55, 0.55])),
+    line3d=dict(parts=parts, groups=groups, props=PROPS, camera=dict(target=[-0.4, 1.0, 0], radius=19.0, height=7.4, fov=30, sweep=[-0.55, 0.55])),
     narration=sorted(NARRATION, key=lambda n: n["t0"]),
     missing_glyphs=check_glyphs(),
     # 엔진마다 글자 크기 단위가 달라, 기준 문구의 폭(글자 크기 1에 대한 비율)을 함께 넘겨 맞추게 한다.

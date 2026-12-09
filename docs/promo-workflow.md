@@ -91,7 +91,10 @@ cv promo 내용.json --only python --real3d                 # Blender를 바로 
 cv promo 내용.json --only python --plates <배경판 폴더>    # 미리 뽑아 둔 배경판을 쓸 때
 ```
 
-- 시험 장면부터 본다: `CV_PLATE_STILLS="3,65,77"` 로 그 시각만 뽑는다. 밝기·조명은 `CV_PLATE_EXPOSURE`·`CV_PLATE_AREA`·`CV_PLATE_WORLD`·`CV_PLATE_SUN`으로 고친다.
+- 시험 장면부터 본다: `CV_PLATE_STILLS="3,65,77"` 로 그 시각만 뽑는다. 밝기·조명은 `CV_PLATE_EXPOSURE`·`CV_PLATE_AREA`(천장 조명 한 등의 밝기)·`CV_PLATE_WORLD`·`CV_PLATE_SUN`·`CV_PLATE_ARC`(용접 불빛)으로 고친다. 표본 수는 `CV_PLATE_SAMPLES`, 초점 흐림은 `CV_PLATE_DOF=0`으로 끈다.
+- **구체적인 설비 모형(실사화)**: 설계도 `line3d.props`에 설비의 종류와 자리가 적혀 있으면, Blender는 그 자리의 단순 도형을 건너뛰고 구체적인 모형을 세운다. 지금 있는 종류는 `robot6`(6축 로봇: 받침·선회축·어깨·팔꿈치·손목을 엮고, 공구 끝이 판에 닿도록 프레임마다 자세를 푼다. 공구는 spot·stud·co2·grip), `weldjig`(각관 틀·클램프·프레스 판), `fence`(기둥과 철망), `cabinet`(제어반)이다. 공장 건물(패널 벽·기둥·높은 창·트러스·천장 조명·적재 선반·케이블 트레이·바닥 표시)은 모든 라인 모형에 함께 들어간다. 다른 엔진(Python·Three.js)은 `props`를 무시하고 도형을 그대로 그리므로 설계도 하나로 두 가지 그림이 나온다. `CV_PLATE_DETAIL=0`이면 예전처럼 도형만 그린다.
+- 새 설비 종류를 더하려면: ① `tools/promo_build.py`의 라인 모형에서 도형 묶음에 `tag(도형들, "이름")`을 붙이고 `PROPS`에 `dict(id="이름", kind="종류", …)`를 넣는다. ② `engines/blender/scenes/promo_line.py`에 `build_종류(p)`를 쓰고 `BUILDERS`에 올린다. 카메라·시간표는 건드리지 않으므로 글과 표식은 그대로 맞는다.
+- 지붕판은 두지 않는다. 전체 장면의 카메라가 트러스보다 높이 있기 때문이다. 카메라와 라인 사이에는 천장 구조물을 걸지 않는다(앞줄 조명은 빛만 낸다).
 - 작업 셸이 Blender를 직접 띄울 수 없는 환경(예: 가상 머신에서 작업하고 Blender는 바깥 컴퓨터에 있을 때)에서는 Blender에서 `tools/plate_queue.py`를 **한 번만** 실행해 둔다. 그 뒤로는 `out/bp/queue/`에 작업 파일(`*.job.json`)을 놓기만 하면 차례로 렌더된다.
 
 ```json
