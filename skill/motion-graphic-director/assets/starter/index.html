@@ -45,6 +45,8 @@ function track(t, keys, w=18) {       // keys: [[시각, 값], ...] 첫 항목�
 const easeOut = u => 1 - Math.pow(1-clamp(u), 4);
 // 구간 [a,b] 안에서만 보이는 값: 들어올 때와 나갈 때를 따로 줘서 글자가 겹치지 않게 한다
 const windowed = (t,a,b,inDur=0.18,outDur=0.12) => Math.min(easeOut((t-a)/inDur), 1-easeOut((t-(b-outDur))/outDur));
+// 타자 효과도 시간에서 계산한다: 보이는 글자 수 = floor(진행률 × 길이)
+const typed = (str,u) => str.slice(0, Math.floor(clamp(u) * str.length));
 // 시드 고정 난수(같은 시드 → 같은 그림)
 function rng(seed){ let s=seed>>>0; return ()=>{ s+=0x6D2B79F5; let x=Math.imul(s^s>>>15,1|s); x^=x+Math.imul(x^x>>>7,61|x); return ((x^x>>>14)>>>0)/4294967296; }; }
 
@@ -85,13 +87,16 @@ window.seek = function seek(t) {
   dot.style.opacity = lerp(1, 0.55, u);
 };
 
-/* ───────── 미리보기: 브라우저에서 그냥 열면 실시간 재생, ?render=1 이면 렌더러가 seek 만 부른다 ───────── */
+/* ───────── 미리보기: 그냥 열면 실시간 재생, ?t=초 는 그 순간에서 정지, ?render=1 은 렌더러용 ───────── */
 function fit(){ const s = Math.min(innerWidth/FILM.width, innerHeight/FILM.height); el("stage").style.transform = `scale(${s})`; }
 addEventListener("resize", fit); fit();
-if (!/[?&]render=1/.test(location.search)) {
+const Q = new URLSearchParams(location.search);
+if (Q.has("t")) { window.seek(parseFloat(Q.get("t")) || 0); }        // ?t=3.5 → 그 순간에서 멈춘 화면(점검용)
+else if (Q.get("render") === "1") { window.seek(0); }                 // 렌더러가 seek 만 부른다
+else {
   const t0 = performance.now();
   (function loop(){ window.seek((performance.now()-t0)/1000); requestAnimationFrame(loop); })();
-} else { window.seek(0); }
+}
 </script>
 </body>
 </html>

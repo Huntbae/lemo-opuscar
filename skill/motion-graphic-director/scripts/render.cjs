@@ -7,6 +7,8 @@
  *
  * 페이지 규약: window.FILM = {width,height,fps,duration,bpm}, window.seek(t) (동기 또는 Promise).
  * --sub N: 출력 프레임 하나를 N개의 부분 프레임으로 찍는다(encode.sh 가 합쳐 모션블러를 만든다).
+ *          보통 4, 빠르게 휘두르는 장면에서 겹쳐 보이면 8.
+ * 페이지에서 스크립트 오류가 나면 끝에 목록을 출력하고 종료 코드 2로 끝난다.
  * 필요: Node 18+, playwright (npm i -D playwright && npx playwright install chromium)
  */
 const path = require("path"), fs = require("fs"), { pathToFileURL } = require("url");
@@ -50,6 +52,9 @@ function args(argv) {
   const W = +(o.width || film.width), H = +(o.height || film.height);
   const fps = +(o.fps || film.fps || 60), sub = Math.max(1, +(o.sub || 1));
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.scale || 1) });
+  const errs = [];                                   // 페이지의 스크립트 오류를 모아 끝에 알린다
+  page.on("pageerror", (e) => errs.push(String(e.message || e)));
+  page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
   await page.goto(pathToFileURL(html).href + "?render=1");
   await page.waitForFunction(() => typeof window.seek === "function");
   await page.evaluate(() => document.fonts && document.fonts.ready);
@@ -80,4 +85,9 @@ function args(argv) {
     fs.writeFileSync(path.join(out, "render.json"), JSON.stringify({ fps, sub, frames: n, width: W, height: H, start, end }));
   }
   await browser.close();
+  if (errs.length) {
+    console.error(`스크립트 오류 ${errs.length}건:`);
+    [...new Set(errs)].slice(0, 10).forEach((e) => console.error("  - " + e));
+    process.exit(2);
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

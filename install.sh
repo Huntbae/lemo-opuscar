@@ -54,5 +54,6 @@ if [ $DO_TEST -eq 1 ]; then
    && python3 "$DEST/scripts/score.py" --bpm 120 --seconds 8 --out "$T/score.wav" --hits 2,4,5,7 \
    && node "$DEST/scripts/render.cjs" "$T/film/index.html" --out "$T/frames" --sub 4 \
    && bash "$DEST/scripts/encode.sh" "$T/frames" "$T/out.mp4" --audio "$T/score.wav" --lufs -14 \
+   && python3 "$DEST/scripts/qa_scan.py" "$T/out.mp4" --seconds 8 --fps 60 --loop \
    && echo "시험 렌더 완료: $T/out.mp4, $T/contact.jpg" || echo "시험 렌더 실패: 위 메시지를 확인하세요."
 fi

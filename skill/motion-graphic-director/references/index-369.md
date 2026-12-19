@@ -1,23 +1,26 @@
-# 229건 전체 색인
+# 369건 전체 색인
 
-갤러리 표시 순서 그대로다. 프롬프트 원문은 싣지 않았다. 원문은 각 행의 Skillry 링크(영상·프롬프트)와 X 원문에서 본다.
+1~229번은 갤러리(Abocado AI, Motion graphics)에 표시된 순서 그대로다. 230~369번은 같은 원본 저장소에 있지만 갤러리에는 없는 140건이다(영상 리메이크가 없는 건, 원본 데이터 순서).
+프롬프트 원문은 싣지 않았다. 원문은 각 행의 Skillry 링크(영상·프롬프트)와 X 원문에서 본다.
 프롬프트 형태는 `tools/build_index.py`의 휴리스틱과 수동 보정으로 붙인 근사 분류다(유형 설명은 `archetypes.md`).
+길이·화면비·기술 태그는 갤러리 229건에만 있다. 230번 이후는 원본 데이터에 그 값이 없어 `-`로 둔다.
 
-출처: Skillry · yihui-dev/awesome-opus5-5-videos (MIT). 길이·화면비는 갤러리 표시값.
+출처: Skillry · yihui-dev/awesome-opus5-5-videos (MIT).
 
 ## 형태별 번호
 
-- **쇼릴 한 줄** (30건): 84, 85, 87, 89, 91, 92, 94, 103, 107, 108, 111, 114, 116, 119, 121, 125, 135, 141, 142, 146, 152, 156, 158, 160, 162, 168, 169, 175, 180, 181
-- **제품·런칭 요청** (43건): 83, 90, 98, 99, 101, 104, 105, 112, 120, 123, 124, 126, 129, 133, 137, 139, 140, 145, 149, 151, 161, 163, 165, 167, 170, 173, 182, 184, 186, 187, 190, 192, 193, 194, 196, 201, 203, 206, 209, 212, 215, 216, 221
-- **자유 위임·콘셉트 한 줄** (32건): 5, 93, 96, 97, 102, 113, 122, 128, 130, 132, 144, 148, 154, 155, 157, 159, 174, 185, 189, 195, 202, 205, 208, 210, 211, 213, 220, 222, 224, 225, 226, 228
-- **스타일·기법 지정** (14건): 86, 88, 100, 136, 138, 179, 188, 197, 199, 200, 214, 217, 223, 229
-- **서술형 연출 지시** (12건): 2, 14, 41, 110, 115, 118, 127, 153, 172, 218, 219, 227
-- **디렉터 브리프(구획형)** (9건): 1, 81, 109, 143, 147, 150, 164, 171, 178
-- **타임라인·스토리보드 명세** (5건): 95, 117, 177, 183, 198
-- **풀 프로덕션·기술 명세** (3건): 47, 106, 176
-- **변수 템플릿** (1건): 30
-- **음악·가사 동기화** (7건): 82, 131, 134, 166, 191, 204, 207
-- **게시글만(프롬프트 미공개)** (73건): 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80
+- **쇼릴 한 줄** (50건): 84, 85, 87, 89, 91, 92, 94, 103, 107, 108, 111, 114, 116, 119, 121, 125, 135, 141, 142, 146, 152, 156, 158, 160, 162, 168, 169, 175, 180, 181, 281, 294, 295, 297, 302, 304, 309, 311, 315, 317, 319, 320, 328, 329, 341, 343, 344, 349, 355, 356
+- **제품·런칭 요청** (82건): 83, 90, 98, 99, 101, 104, 105, 112, 120, 123, 124, 126, 129, 133, 137, 139, 140, 145, 149, 151, 161, 163, 165, 167, 170, 173, 182, 184, 186, 187, 190, 192, 193, 194, 196, 201, 203, 206, 209, 212, 215, 216, 221, 233, 235, 241, 242, 244, 245, 248, 250, 251, 254, 261, 270, 275, 277, 282, 287, 292, 293, 299, 300, 303, 310, 316, 321, 322, 325, 326, 327, 330, 334, 335, 340, 345, 358, 360, 361, 362, 364, 368
+- **자유 위임·콘셉트 한 줄** (50건): 5, 93, 96, 97, 102, 113, 122, 128, 130, 132, 144, 148, 154, 155, 157, 159, 174, 185, 189, 195, 202, 205, 208, 210, 211, 213, 220, 222, 224, 225, 226, 228, 231, 239, 249, 264, 274, 280, 291, 305, 307, 313, 318, 324, 337, 342, 350, 353, 359, 369
+- **스타일·기법 지정** (25건): 86, 88, 100, 136, 138, 179, 188, 197, 199, 200, 214, 217, 223, 229, 237, 269, 285, 338, 348, 351, 352, 354, 363, 366, 367
+- **서술형 연출 지시** (31건): 2, 14, 41, 110, 115, 118, 127, 153, 172, 218, 219, 227, 230, 238, 240, 243, 246, 256, 257, 260, 263, 266, 268, 276, 279, 286, 290, 296, 301, 308, 332
+- **디렉터 브리프(구획형)** (19건): 1, 81, 109, 143, 147, 150, 164, 171, 178, 236, 247, 267, 271, 298, 314, 323, 331, 346, 347
+- **타임라인·스토리보드 명세** (7건): 95, 117, 177, 183, 198, 253, 272
+- **풀 프로덕션·기술 명세** (5건): 47, 106, 176, 252, 333
+- **변수 템플릿** (3건): 30, 262, 284
+- **음악·가사 동기화** (15건): 82, 131, 134, 166, 191, 204, 207, 255, 258, 259, 283, 288, 306, 312, 336
+- **게시글만(프롬프트 미공개)** (81건): 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 232, 234, 265, 278, 289, 339, 357, 365
+- **주제 외(원본 분류 오류로 보임)** (1건): 273
 
 ## 전체 표
 
@@ -252,3 +255,143 @@
 | 227 | @FornYapayZeka | 35초 | 가로 | threejs, shader | 서술형 연출 지시 | 773 | [Skillry](https://skillry.dev/ai-videos/opus-5-5/fornyapayzeka-135914) · [X](https://x.com/FornYapayZeka/status/2102971287224135914) |
 | 228 | @ercankeskinx | 30초 | 가로 | canvas, svg | 자유 위임·콘셉트 한 줄 | 89 | [Skillry](https://skillry.dev/ai-videos/opus-5-5/ercankeskinx-897906) · [X](https://x.com/ercankeskinx/status/2102995443818897906) |
 | 229 | @x4b47x | 57초 | 세로 | canvas, particles, audio | 스타일·기법 지정 | 184 | [Skillry](https://skillry.dev/ai-videos/opus-5-5/x4b47x-034026) · [X](https://x.com/x4b47x/status/2103019799614034026) |
+| 230 | @adrianduta96 | - | - | - | 서술형 연출 지시 | 825 | [Skillry](None) · [X](https://x.com/adrianduta96/status/2109187815195992248) |
+| 231 | @aiRobertDaily | - | - | - | 자유 위임·콘셉트 한 줄 | 306 | [Skillry](None) · [X](https://x.com/aiRobertDaily/status/2108596616756416945) |
+| 232 | @N01ennn | - | - | - | 게시글만(프롬프트 미공개) | 400 | [Skillry](None) · [X](https://x.com/N01ennn/status/2108520767092597182) |
+| 233 | @UtsavChopra30 | - | - | - | 제품·런칭 요청 | 145 | [Skillry](None) · [X](https://x.com/UtsavChopra30/status/2108510252404560359) |
+| 234 | @0xKarmi | - | - | - | 게시글만(프롬프트 미공개) | 1383 | [Skillry](None) · [X](https://x.com/0xKarmi/status/2108495927988129839) |
+| 235 | @Screeendev | - | - | - | 제품·런칭 요청 | 275 | [Skillry](None) · [X](https://x.com/Screeendev/status/2108333630623981790) |
+| 236 | @flxrnc | - | - | - | 디렉터 브리프(구획형) | 1973 | [Skillry](None) · [X](https://x.com/flxrnc/status/2108242454105251921) |
+| 237 | @0xverdao | - | - | - | 스타일·기법 지정 | 295 | [Skillry](None) · [X](https://x.com/0xverdao/status/2108188411844776363) |
+| 238 | @Khlaseek_dsgner | - | - | - | 서술형 연출 지시 | 387 | [Skillry](None) · [X](https://x.com/Khlaseek_dsgner/status/2108167809997877659) |
+| 239 | @KeWai386772 | - | - | - | 자유 위임·콘셉트 한 줄 | 134 | [Skillry](None) · [X](https://x.com/KeWai386772/status/2108143449841262769) |
+| 240 | @cgclick | - | - | - | 서술형 연출 지시 | 271 | [Skillry](None) · [X](https://x.com/cgclick/status/2107907343912497325) |
+| 241 | @FedericoAltepo1 | - | - | - | 제품·런칭 요청 | 271 | [Skillry](None) · [X](https://x.com/FedericoAltepo1/status/2107883128610312496) |
+| 242 | @IlyaPion | - | - | - | 제품·런칭 요청 | 228 | [Skillry](None) · [X](https://x.com/IlyaPion/status/2107816382289072443) |
+| 243 | @tkz_aiart | - | - | - | 서술형 연출 지시 | 138 | [Skillry](None) · [X](https://x.com/tkz_aiart/status/2107811706411864352) |
+| 244 | @thegreatola | - | - | - | 제품·런칭 요청 | 266 | [Skillry](None) · [X](https://x.com/thegreatola/status/2107802366363738411) |
+| 245 | @Thegawdstiles | - | - | - | 제품·런칭 요청 | 215 | [Skillry](None) · [X](https://x.com/Thegawdstiles/status/2107481252785738178) |
+| 246 | @jiro_aicompany | - | - | - | 서술형 연출 지시 | 101 | [Skillry](None) · [X](https://x.com/jiro_aicompany/status/2107316487715487818) |
+| 247 | @0xnicc0 | - | - | - | 디렉터 브리프(구획형) | 2659 | [Skillry](None) · [X](https://x.com/0xnicc0/status/2107217691505516612) |
+| 248 | @ElitzaVasileva | - | - | - | 제품·런칭 요청 | 245 | [Skillry](None) · [X](https://x.com/ElitzaVasileva/status/2107189860968591465) |
+| 249 | @AiDinzeo | - | - | - | 자유 위임·콘셉트 한 줄 | 229 | [Skillry](None) · [X](https://x.com/AiDinzeo/status/2107126979841708182) |
+| 250 | @yatudou14 | - | - | - | 제품·런칭 요청 | 177 | [Skillry](None) · [X](https://x.com/yatudou14/status/2107092673005822057) |
+| 251 | @ligayabeebe | - | - | - | 제품·런칭 요청 | 153 | [Skillry](None) · [X](https://x.com/ligayabeebe/status/2107088216071323995) |
+| 252 | @Pluvio9yte | - | - | - | 풀 프로덕션·기술 명세 | 1335 | [Skillry](None) · [X](https://x.com/Pluvio9yte/status/2107087191738662953) |
+| 253 | @Gdgtify | - | - | - | 타임라인·스토리보드 명세 | 2877 | [Skillry](None) · [X](https://x.com/Gdgtify/status/2107054188836393073) |
+| 254 | @mouri45 | - | - | - | 제품·런칭 요청 | 164 | [Skillry](None) · [X](https://x.com/mouri45/status/2107036053949575311) |
+| 255 | @FinanceYF5 | - | - | - | 음악·가사 동기화 | 115 | [Skillry](None) · [X](https://x.com/FinanceYF5/status/2106971898391462150) |
+| 256 | @ClaudeCode_UT | - | - | - | 서술형 연출 지시 | 96 | [Skillry](None) · [X](https://x.com/ClaudeCode_UT/status/2106958663525314769) |
+| 257 | @uiNerd | - | - | - | 서술형 연출 지시 | 254 | [Skillry](None) · [X](https://x.com/uiNerd/status/2106842274537635877) |
+| 258 | @YanivM79 | - | - | - | 음악·가사 동기화 | 130 | [Skillry](None) · [X](https://x.com/YanivM79/status/2106793839193158103) |
+| 259 | @thewevr | - | - | - | 음악·가사 동기화 | 2791 | [Skillry](None) · [X](https://x.com/thewevr/status/2106774417732681887) |
+| 260 | @leo114119 | - | - | - | 서술형 연출 지시 | 262 | [Skillry](None) · [X](https://x.com/leo114119/status/2106714123580936422) |
+| 261 | @elkrispis | - | - | - | 제품·런칭 요청 | 260 | [Skillry](None) · [X](https://x.com/elkrispis/status/2106701208647872980) |
+| 262 | @shengtang135754 | - | - | - | 변수 템플릿 | 448 | [Skillry](None) · [X](https://x.com/shengtang135754/status/2106657027686900065) |
+| 263 | @Kaiyu_AI | - | - | - | 서술형 연출 지시 | 263 | [Skillry](None) · [X](https://x.com/Kaiyu_AI/status/2106605246235762929) |
+| 264 | @paripune | - | - | - | 자유 위임·콘셉트 한 줄 | 182 | [Skillry](None) · [X](https://x.com/paripune/status/2106458692669657175) |
+| 265 | @flxrnc | - | - | - | 게시글만(프롬프트 미공개) | 186 | [Skillry](None) · [X](https://x.com/flxrnc/status/2106434118640619627) |
+| 266 | @ponzponz15 | - | - | - | 서술형 연출 지시 | 209 | [Skillry](None) · [X](https://x.com/ponzponz15/status/2106307182019145882) |
+| 267 | @twoclipping | - | - | - | 디렉터 브리프(구획형) | 4770 | [Skillry](None) · [X](https://x.com/twoclipping/status/2106101258834551116) |
+| 268 | @AIMevzulari | - | - | - | 서술형 연출 지시 | 392 | [Skillry](None) · [X](https://x.com/AIMevzulari/status/2106052083040256293) |
+| 269 | @testlandblog | - | - | - | 스타일·기법 지정 | 94 | [Skillry](None) · [X](https://x.com/testlandblog/status/2105991032571617500) |
+| 270 | @minochan0824 | - | - | - | 제품·런칭 요청 | 142 | [Skillry](None) · [X](https://x.com/minochan0824/status/2105933530190827805) |
+| 271 | @twoclipping | - | - | - | 디렉터 브리프(구획형) | 4396 | [Skillry](None) · [X](https://x.com/twoclipping/status/2105927781678747965) |
+| 272 | @qianqiongge | - | - | - | 타임라인·스토리보드 명세 | 346 | [Skillry](None) · [X](https://x.com/qianqiongge/status/2105902139902246969) |
+| 273 | @imryven | - | - | - | 주제 외(원본 분류 오류로 보임) | 899 | [Skillry](None) · [X](https://x.com/imryven/status/2105719735438495965) |
+| 274 | @renmu2017 | - | - | - | 자유 위임·콘셉트 한 줄 | 87 | [Skillry](None) · [X](https://x.com/renmu2017/status/2105675303670477264) |
+| 275 | @wozu_co | - | - | - | 제품·런칭 요청 | 99 | [Skillry](None) · [X](https://x.com/wozu_co/status/2105662660779893062) |
+| 276 | @johncodunayo | - | - | - | 서술형 연출 지시 | 181 | [Skillry](None) · [X](https://x.com/johncodunayo/status/2105271353993560372) |
+| 277 | @q970270495 | - | - | - | 제품·런칭 요청 | 81 | [Skillry](None) · [X](https://x.com/q970270495/status/2105233470574497923) |
+| 278 | @X7mdNet | - | - | - | 게시글만(프롬프트 미공개) | 177 | [Skillry](None) · [X](https://x.com/X7mdNet/status/2105177788043157811) |
+| 279 | @notdwd | - | - | - | 서술형 연출 지시 | 1267 | [Skillry](None) · [X](https://x.com/notdwd/status/2105031774904766641) |
+| 280 | @deebeeeff | - | - | - | 자유 위임·콘셉트 한 줄 | 96 | [Skillry](None) · [X](https://x.com/deebeeeff/status/2104952364365234301) |
+| 281 | @Ai9app | - | - | - | 쇼릴 한 줄 | 290 | [Skillry](None) · [X](https://x.com/Ai9app/status/2104913448907989009) |
+| 282 | @sportyblocks | - | - | - | 제품·런칭 요청 | 200 | [Skillry](None) · [X](https://x.com/sportyblocks/status/2104905279515320796) |
+| 283 | @abhinavflac | - | - | - | 음악·가사 동기화 | 177 | [Skillry](None) · [X](https://x.com/abhinavflac/status/2104881648886251740) |
+| 284 | @humzaakhalid | - | - | - | 변수 템플릿 | 266 | [Skillry](None) · [X](https://x.com/humzaakhalid/status/2104873608913011081) |
+| 285 | @byaiden_vu | - | - | - | 스타일·기법 지정 | 272 | [Skillry](None) · [X](https://x.com/byaiden_vu/status/2104846080722755862) |
+| 286 | @dhanrajdc | - | - | - | 서술형 연출 지시 | 286 | [Skillry](None) · [X](https://x.com/dhanrajdc/status/2104841826318602284) |
+| 287 | @Vignesh_rav | - | - | - | 제품·런칭 요청 | 141 | [Skillry](None) · [X](https://x.com/Vignesh_rav/status/2104837895773417649) |
+| 288 | @hahazwei | - | - | - | 음악·가사 동기화 | 81 | [Skillry](None) · [X](https://x.com/hahazwei/status/2104809910152425483) |
+| 289 | @Jamee_now | - | - | - | 게시글만(프롬프트 미공개) | 251 | [Skillry](None) · [X](https://x.com/Jamee_now/status/2104782293558583635) |
+| 290 | @lemcosmos | - | - | - | 서술형 연출 지시 | 131 | [Skillry](None) · [X](https://x.com/lemcosmos/status/2104771222005535145) |
+| 291 | @Lalulu_create | - | - | - | 자유 위임·콘셉트 한 줄 | 103 | [Skillry](None) · [X](https://x.com/Lalulu_create/status/2104719121783091362) |
+| 292 | @oliahmed205 | - | - | - | 제품·런칭 요청 | 127 | [Skillry](None) · [X](https://x.com/oliahmed205/status/2104679078465069378) |
+| 293 | @cipherwrk | - | - | - | 제품·런칭 요청 | 418 | [Skillry](None) · [X](https://x.com/cipherwrk/status/2104667691982451155) |
+| 294 | @dotey | - | - | - | 쇼릴 한 줄 | 33 | [Skillry](None) · [X](https://x.com/dotey/status/2104649290668773568) |
+| 295 | @JayScambler | - | - | - | 쇼릴 한 줄 | 156 | [Skillry](None) · [X](https://x.com/JayScambler/status/2104634653491495095) |
+| 296 | @thinkszyg | - | - | - | 서술형 연출 지시 | 137 | [Skillry](None) · [X](https://x.com/thinkszyg/status/2104525558050886066) |
+| 297 | @deeprajO1 | - | - | - | 쇼릴 한 줄 | 654 | [Skillry](None) · [X](https://x.com/deeprajO1/status/2104490501340623150) |
+| 298 | @niebin_gg | - | - | - | 디렉터 브리프(구획형) | 228 | [Skillry](None) · [X](https://x.com/niebin_gg/status/2104481664898621849) |
+| 299 | @paulo_kombucha | - | - | - | 제품·런칭 요청 | 81 | [Skillry](None) · [X](https://x.com/paulo_kombucha/status/2104481235028283883) |
+| 300 | @punit_io | - | - | - | 제품·런칭 요청 | 194 | [Skillry](None) · [X](https://x.com/punit_io/status/2104468472344584518) |
+| 301 | @oxpsats | - | - | - | 서술형 연출 지시 | 89 | [Skillry](None) · [X](https://x.com/oxpsats/status/2104462072344182908) |
+| 302 | @thilina_a | - | - | - | 쇼릴 한 줄 | 176 | [Skillry](None) · [X](https://x.com/thilina_a/status/2104455320424915273) |
+| 303 | @listudio | - | - | - | 제품·런칭 요청 | 136 | [Skillry](None) · [X](https://x.com/listudio/status/2104431418114023803) |
+| 304 | @RoundtableSpace | - | - | - | 쇼릴 한 줄 | 109 | [Skillry](None) · [X](https://x.com/RoundtableSpace/status/2104424611010232366) |
+| 305 | @yanliudesign | - | - | - | 자유 위임·콘셉트 한 줄 | 349 | [Skillry](None) · [X](https://x.com/yanliudesign/status/2104393313935839698) |
+| 306 | @RiverRoadLabs | - | - | - | 음악·가사 동기화 | 83 | [Skillry](None) · [X](https://x.com/RiverRoadLabs/status/2104388651287269620) |
+| 307 | @rohanpaul_ai | - | - | - | 자유 위임·콘셉트 한 줄 | 135 | [Skillry](None) · [X](https://x.com/rohanpaul_ai/status/2104352205176500542) |
+| 308 | @JohnMcKeownn | - | - | - | 서술형 연출 지시 | 216 | [Skillry](None) · [X](https://x.com/JohnMcKeownn/status/2104306146299511049) |
+| 309 | @arjunsh1607 | - | - | - | 쇼릴 한 줄 | 102 | [Skillry](None) · [X](https://x.com/arjunsh1607/status/2104295133432922126) |
+| 310 | @ryan_morr | - | - | - | 제품·런칭 요청 | 171 | [Skillry](None) · [X](https://x.com/ryan_morr/status/2104249941136666741) |
+| 311 | @HenkPoley | - | - | - | 쇼릴 한 줄 | 221 | [Skillry](None) · [X](https://x.com/HenkPoley/status/2104220387613761980) |
+| 312 | @diamai_ | - | - | - | 음악·가사 동기화 | 571 | [Skillry](None) · [X](https://x.com/diamai_/status/2104195085508157697) |
+| 313 | @GodsBoy7777 | - | - | - | 자유 위임·콘셉트 한 줄 | 125 | [Skillry](None) · [X](https://x.com/GodsBoy7777/status/2104179308101005594) |
+| 314 | @thejohnnyhuy | - | - | - | 디렉터 브리프(구획형) | 513 | [Skillry](None) · [X](https://x.com/thejohnnyhuy/status/2104149060588282154) |
+| 315 | @_topi_003 | - | - | - | 쇼릴 한 줄 | 82 | [Skillry](None) · [X](https://x.com/_topi_003/status/2104130084743659728) |
+| 316 | @BitcoinRui | - | - | - | 제품·런칭 요청 | 85 | [Skillry](None) · [X](https://x.com/BitcoinRui/status/2104128370493812752) |
+| 317 | @nonbiri_AI | - | - | - | 쇼릴 한 줄 | 88 | [Skillry](None) · [X](https://x.com/nonbiri_AI/status/2104122410027110674) |
+| 318 | @CurieuxExplorer | - | - | - | 자유 위임·콘셉트 한 줄 | 119 | [Skillry](None) · [X](https://x.com/CurieuxExplorer/status/2104108154506408141) |
+| 319 | @Subraiz24 | - | - | - | 쇼릴 한 줄 | 279 | [Skillry](None) · [X](https://x.com/Subraiz24/status/2104089866996994209) |
+| 320 | @_topi_003 | - | - | - | 쇼릴 한 줄 | 84 | [Skillry](None) · [X](https://x.com/_topi_003/status/2104088986969055288) |
+| 321 | @BogdanDragomir | - | - | - | 제품·런칭 요청 | 203 | [Skillry](None) · [X](https://x.com/BogdanDragomir/status/2104045641538412658) |
+| 322 | @tstfully | - | - | - | 제품·런칭 요청 | 83 | [Skillry](None) · [X](https://x.com/tstfully/status/2104033772949680192) |
+| 323 | @notdwd | - | - | - | 디렉터 브리프(구획형) | 4205 | [Skillry](None) · [X](https://x.com/notdwd/status/2103995183255998633) |
+| 324 | @IliaReingold | - | - | - | 자유 위임·콘셉트 한 줄 | 167 | [Skillry](None) · [X](https://x.com/IliaReingold/status/2103988928621486492) |
+| 325 | @CharuMitraDubey | - | - | - | 제품·런칭 요청 | 287 | [Skillry](None) · [X](https://x.com/CharuMitraDubey/status/2103956360803328233) |
+| 326 | @TELEBOOST_app | - | - | - | 제품·런칭 요청 | 176 | [Skillry](None) · [X](https://x.com/TELEBOOST_app/status/2103944590491521507) |
+| 327 | @FractaDev | - | - | - | 제품·런칭 요청 | 206 | [Skillry](None) · [X](https://x.com/FractaDev/status/2103941789744861266) |
+| 328 | @aichrislee | - | - | - | 쇼릴 한 줄 | 501 | [Skillry](None) · [X](https://x.com/aichrislee/status/2103878567540961335) |
+| 329 | @KingOKings | - | - | - | 쇼릴 한 줄 | 305 | [Skillry](None) · [X](https://x.com/KingOKings/status/2103874455973835071) |
+| 330 | @SDinesh91 | - | - | - | 제품·런칭 요청 | 257 | [Skillry](None) · [X](https://x.com/SDinesh91/status/2103816558523159008) |
+| 331 | @tanabe_fragm | - | - | - | 디렉터 브리프(구획형) | 1095 | [Skillry](None) · [X](https://x.com/tanabe_fragm/status/2103802156675706979) |
+| 332 | @egawa_AI_design | - | - | - | 서술형 연출 지시 | 725 | [Skillry](None) · [X](https://x.com/egawa_AI_design/status/2103760245764092323) |
+| 333 | @zhu185178 | - | - | - | 풀 프로덕션·기술 명세 | 1058 | [Skillry](None) · [X](https://x.com/zhu185178/status/2103757767727255661) |
+| 334 | @Jazzen_Chen | - | - | - | 제품·런칭 요청 | 63 | [Skillry](None) · [X](https://x.com/Jazzen_Chen/status/2103751442393894989) |
+| 335 | @zigapoto | - | - | - | 제품·런칭 요청 | 262 | [Skillry](None) · [X](https://x.com/zigapoto/status/2103746698660942208) |
+| 336 | @kurahu_capten | - | - | - | 음악·가사 동기화 | 195 | [Skillry](None) · [X](https://x.com/kurahu_capten/status/2103742110747054506) |
+| 337 | @yuyudora622 | - | - | - | 자유 위임·콘셉트 한 줄 | 131 | [Skillry](None) · [X](https://x.com/yuyudora622/status/2103742109664858156) |
+| 338 | @yama_kiyo | - | - | - | 스타일·기법 지정 | 115 | [Skillry](None) · [X](https://x.com/yama_kiyo/status/2103740786177134910) |
+| 339 | @wangyinrec | - | - | - | 게시글만(프롬프트 미공개) | 347 | [Skillry](None) · [X](https://x.com/wangyinrec/status/2103725737551532344) |
+| 340 | @Mileson07 | - | - | - | 제품·런칭 요청 | 124 | [Skillry](None) · [X](https://x.com/Mileson07/status/2103717347790065690) |
+| 341 | @aydenspringer23 | - | - | - | 쇼릴 한 줄 | 184 | [Skillry](None) · [X](https://x.com/aydenspringer23/status/2103716884512227772) |
+| 342 | @tdinh_me | - | - | - | 자유 위임·콘셉트 한 줄 | 127 | [Skillry](None) · [X](https://x.com/tdinh_me/status/2103704250329301409) |
+| 343 | @AiAircle34052 | - | - | - | 쇼릴 한 줄 | 130 | [Skillry](None) · [X](https://x.com/AiAircle34052/status/2103663848846950750) |
+| 344 | @quickdesignio | - | - | - | 쇼릴 한 줄 | 152 | [Skillry](None) · [X](https://x.com/quickdesignio/status/2103617779857338399) |
+| 345 | @0xValure | - | - | - | 제품·런칭 요청 | 131 | [Skillry](None) · [X](https://x.com/0xValure/status/2103603029224354245) |
+| 346 | @okapi_fukugyo | - | - | - | 디렉터 브리프(구획형) | 1837 | [Skillry](None) · [X](https://x.com/okapi_fukugyo/status/2103586082336166351) |
+| 347 | @AnnaCher___ | - | - | - | 디렉터 브리프(구획형) | 705 | [Skillry](None) · [X](https://x.com/AnnaCher___/status/2103571098638152174) |
+| 348 | @nischalsharma_ | - | - | - | 스타일·기법 지정 | 286 | [Skillry](None) · [X](https://x.com/nischalsharma_/status/2103484041718587738) |
+| 349 | @Kisalay_ | - | - | - | 쇼릴 한 줄 | 128 | [Skillry](None) · [X](https://x.com/Kisalay_/status/2103479649728921896) |
+| 350 | @RebutonePress | - | - | - | 자유 위임·콘셉트 한 줄 | 80 | [Skillry](None) · [X](https://x.com/RebutonePress/status/2103478369245688099) |
+| 351 | @hakimieiqbal | - | - | - | 스타일·기법 지정 | 225 | [Skillry](None) · [X](https://x.com/hakimieiqbal/status/2103456327636762926) |
+| 352 | @jasondainter | - | - | - | 스타일·기법 지정 | 271 | [Skillry](None) · [X](https://x.com/jasondainter/status/2103455402604028222) |
+| 353 | @_drishtantk | - | - | - | 자유 위임·콘셉트 한 줄 | 105 | [Skillry](None) · [X](https://x.com/_drishtantk/status/2103448068423356656) |
+| 354 | @tonka1981jp | - | - | - | 스타일·기법 지정 | 113 | [Skillry](None) · [X](https://x.com/tonka1981jp/status/2103442781096288376) |
+| 355 | @FumiyaMizuguchi | - | - | - | 쇼릴 한 줄 | 107 | [Skillry](None) · [X](https://x.com/FumiyaMizuguchi/status/2103431573752500632) |
+| 356 | @enhanced_jp | - | - | - | 쇼릴 한 줄 | 90 | [Skillry](None) · [X](https://x.com/enhanced_jp/status/2103424962350776726) |
+| 357 | @aiwarts | - | - | - | 게시글만(프롬프트 미공개) | 117 | [Skillry](None) · [X](https://x.com/aiwarts/status/2103419817034428866) |
+| 358 | @aiwarts | - | - | - | 제품·런칭 요청 | 124 | [Skillry](None) · [X](https://x.com/aiwarts/status/2103419813263815008) |
+| 359 | @mtvneo_ | - | - | - | 자유 위임·콘셉트 한 줄 | 96 | [Skillry](None) · [X](https://x.com/mtvneo_/status/2103407813355819281) |
+| 360 | @dimoff2000 | - | - | - | 제품·런칭 요청 | 468 | [Skillry](None) · [X](https://x.com/dimoff2000/status/2103372924753260969) |
+| 361 | @DaveRogenmoser | - | - | - | 제품·런칭 요청 | 306 | [Skillry](None) · [X](https://x.com/DaveRogenmoser/status/2103249424075899271) |
+| 362 | @JulianPscheid | - | - | - | 제품·런칭 요청 | 412 | [Skillry](None) · [X](https://x.com/JulianPscheid/status/2103197385283494027) |
+| 363 | @pradeepXkapoor | - | - | - | 스타일·기법 지정 | 253 | [Skillry](None) · [X](https://x.com/pradeepXkapoor/status/2103176631917641956) |
+| 364 | @thallisribeiro | - | - | - | 제품·런칭 요청 | 132 | [Skillry](None) · [X](https://x.com/thallisribeiro/status/2103134082267750805) |
+| 365 | @1234lust | - | - | - | 게시글만(프롬프트 미공개) | 121 | [Skillry](None) · [X](https://x.com/1234lust/status/2103073554581671954) |
+| 366 | @superalesha | - | - | - | 스타일·기법 지정 | 1006 | [Skillry](None) · [X](https://x.com/superalesha/status/2103052154931970412) |
+| 367 | @perezalexa23 | - | - | - | 스타일·기법 지정 | 241 | [Skillry](None) · [X](https://x.com/perezalexa23/status/2103027565703414045) |
+| 368 | @meetarno | - | - | - | 제품·런칭 요청 | 145 | [Skillry](None) · [X](https://x.com/meetarno/status/2102934732203782464) |
+| 369 | @Fanfulladev | - | - | - | 자유 위임·콘셉트 한 줄 | 219 | [Skillry](None) · [X](https://x.com/Fanfulladev/status/2102479018784063524) |
