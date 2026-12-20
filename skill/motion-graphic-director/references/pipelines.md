@@ -21,7 +21,7 @@
 
 ```
 index.html (window.FILM, window.seek)
-   │  render.cjs --stills beats     → stills/      → contact_sheet.sh → contact.jpg  (검수)
+   │  render.cjs --stills beats [--safe "<글자 선택자>"] → stills/ → contact_sheet.sh → contact.jpg  (검수)
    │  render.cjs --sub 4            → frames/      (출력 프레임 × 부분 프레임 4장)
    │  score.py                      → score.wav, score.beats.json
    ├─ encode.sh frames out.mp4 --audio score.wav --lufs -14   → out.mp4
@@ -39,6 +39,10 @@ index.html (window.FILM, window.seek)
 - **정지 화면**: 브라우저에서 `index.html?t=3.5`로 열면 그 순간에서 멈춘 화면을 본다.
 - **값을 못 정하겠으면**: 후보 값 대여섯 개로 같은 프레임을 찍어 한 줄로 붙여 놓고 고른다.
 - **글꼴**: 전용 글꼴은 파일을 프로젝트 폴더에 넣고 `@font-face`로 불러온다. 렌더러는 글꼴 로딩이 끝난 뒤 찍는다. 글꼴이 없으면 다른 것으로 바꾸지 말고 파일을 요청한다.
+- **준비 약속**: 사진이나 여러 굵기의 글꼴을 쓰면 페이지에 `window.ready = Promise`를 둔다(`MGD.whenReady([...])`). 렌더러가 그것까지 기다린다.
+- **안전 여백**: `--stills`와 함께 `--safe ".line > span, .chip"`처럼 선택자를 주면, 스틸마다 그 요소의 실제 위치를 재서 여백(1920×1080 기준 좌우 150px, 상하 90px, `--safe-x`·`--safe-y`로 변경)을 넘는 것을 알려 준다. 올라오는 중에 걸린 것은 무시한다.
+- **사진·글줄 도우미**: `assets/helpers/photo-type.js`를 프로젝트에 복사해 넣으면 `MGD.clipTo`(사진을 도형 창으로 자르기), `MGD.focus`·`MGD.coverScale`(초점을 창 가운데에), `MGD.riseLine`(마스크 선에서 올라오는 글줄)을 쓸 수 있다.
+- **3D 페이지**: 그리기 반복을 멈추고 `seek(t)`에서 한 번만 그린다. 화질이 계단처럼 깨지면 `--scale 2`로 찍는다. 프레임이 느리므로 5초만 먼저 찍어 본다(`--start 0 --end 5`).
 - **Canvas·WebGL 페이지**: 같은 규약(`FILM`, `seek`)이면 그대로 찍힌다. `requestAnimationFrame` 루프는 `?render=1`일 때 돌지 않게 한다.
 
 ## 소리 붙이기
@@ -52,8 +56,9 @@ index.html (window.FILM, window.seek)
 | 브라우저 Web Audio | 한 파일 HTML로 소리까지 재생해야 할 때 | 재생 버튼을 누르면 합성한 박과 효과음이 움직임에 맞춰 울린다(301, 331). MP4에는 따로 녹음하거나 같은 악보로 합성한 파일을 붙인다 |
 
 - 영상의 BPM과 소리의 BPM은 같은 숫자여야 한다. `score.beats.json`의 박 시각과 `index.html`의 `beat(n)`이 일치한다.
-- `encode.sh --lufs -14`가 음량을 맞춘다(피크 -2 dBTP 목표). 한 번에 맞추는 방식이라 오차가 있으니 납품 전에 다시 잰다:
-  `ffmpeg -i out.mp4 -af loudnorm=print_format=summary -f null -`
+- `encode.sh --lufs -14`가 음량을 두 번에 걸쳐 맞추고(먼저 재고, 잰 값으로 맞춘다), 끝에 인코딩된 파일의 실제 음량과 피크를 알려 준다.
+  목표보다 1 LU 넘게 낮거나 피크가 -1 dBTP를 넘으면 경고한다. 뾰족한 합성음은 목표에 못 미칠 수 있다. 그 숫자를 그대로 납품 기록에 적는다.
+- 내레이션이 있으면 박자 대신 음성이 시계다. 문장별 길이를 재서 장면 길이로 삼는다(`beyond-motion.md` 2절).
 - 소리가 없는 판도 이해되어야 한다. 소리는 이야기를 돕는 것이지 대신하는 것이 아니다.
 
 ## 여러 판 뽑기

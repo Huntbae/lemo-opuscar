@@ -110,10 +110,10 @@ def main():
     for i in range(fade):
         buf[len(buf) - 1 - i] *= i / fade
     peak = max(1e-9, max(abs(x) for x in buf))
-    g = 0.89 / peak                                         # 피크 약 -1 dBFS
+    g = 1.0 / peak                                          # 부드러운 포화로 피크를 눌러 소리를 고르게 한다(음량을 올릴 여유가 생긴다)
     with wave.open(a.out, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(struct.pack("<%dh" % len(buf), *(int(max(-1, min(1, math.tanh(x * g * 1.1) / math.tanh(1.1))) * 32767) for x in buf)))
+        w.writeframes(struct.pack("<%dh" % len(buf), *(int(max(-1, min(1, 0.84 * math.tanh(x * g * 2.5) / math.tanh(2.5))) * 32767) for x in buf)))
     meta = {"bpm": a.bpm, "seconds": a.seconds, "beat": [round(i * beat, 4) for i in range(n_beats)],
             "bar": [round(i * 4 * beat, 4) for i in range(n_bars)], "hits": hits}
     jpath = a.out.rsplit(".", 1)[0] + ".beats.json"

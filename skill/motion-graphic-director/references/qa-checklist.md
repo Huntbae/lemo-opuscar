@@ -11,6 +11,9 @@
 - [ ] 프레임 수 = 길이 × fps
 - [ ] 한 프레임만 튀는 곳이 없다(의도한 컷·섬광이면 그 시각의 프레임을 뽑아 확인하고 넘어간다)
 - [ ] 화면이 완전히 멈춘 구간이 1.5초를 넘지 않는다(기준은 `--max-hold`로 바꾼다)
+- [ ] 멈춘 시간의 합을 확인했다(기본은 알려 주기만 한다. 계속 움직여야 하는 영상은 `--max-frozen 1`로 30초당 1초를 기준으로 삼는다)
+- [ ] 첫 프레임이 빈 화면이 아니다(구도가 완성돼 있는지는 눈으로 본다)
+- [ ] 글자가 있으면 `render.cjs --safe`에서 멈춰 있는 글자가 여백을 넘지 않는다
 - [ ] 루프라면 끝 → 처음의 변화가 평소 움직임 수준이다
 - [ ] 브라우저 콘솔에 스크립트 오류가 없다
 
@@ -62,10 +65,11 @@
 ## 명령
 
 ```bash
-node scripts/render.cjs film/index.html --stills beats --out film/stills
+node scripts/render.cjs film/index.html --stills beats --out film/stills --safe ".line > span"   # 안전 여백도 함께
 bash scripts/contact_sheet.sh film/stills film/contact.jpg 4 640
 node scripts/render.cjs film/index.html --stills 0,7.9999 --out film/seam        # 루프 이음매 두 장
 python3 scripts/qa_scan.py film/out.mp4 --seconds 15 --fps 60 --loop          # 기계 관문(루프가 아니면 --loop 생략)
+python3 scripts/qa_scan.py film/out.mp4 --seconds 15 --fps 60 --max-frozen 1 --max-hold 0.5   # 런칭 영상용 엄격한 기준
 node scripts/render.cjs film/index.html --stills 3.9,3.95,4.0,4.05,4.1 --out film/beat8   # 박 주변 5장
 ffprobe -v error -count_frames -show_entries stream=nb_read_frames,r_frame_rate:format=duration film/out.mp4
 ffmpeg -ss 3.5 -i film/out.mp4 -frames:v 1 film/check_3.5s.jpg                 # MP4에서 프레임 다시 뽑기

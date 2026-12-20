@@ -4,10 +4,13 @@
  *   node render.cjs <index.html> --out frames [--sub 4] [--fps 60] [--start 0] [--end 8]
  *   node render.cjs <index.html> --stills beats --out stills      # 박마다 1장(검수용)
  *   node render.cjs <index.html> --stills 0,1,2.5,4.5 --out stills
+ *   node render.cjs <index.html> --stills beats --out stills --safe ".line > span"   # 안전 여백을 넘는 글자 찾기
  *
  * 페이지 규약: window.FILM = {width,height,fps,duration,bpm}, window.seek(t) (동기 또는 Promise).
  * --sub N: 출력 프레임 하나를 N개의 부분 프레임으로 찍는다(encode.sh 가 합쳐 모션블러를 만든다).
  *          보통 4, 빠르게 휘두르는 장면에서 겹쳐 보이면 8.
+ * --safe <CSS 선택자>: 스틸을 찍을 때마다 그 요소들의 실제 위치를 재서, 안전 여백(1920×1080 기준 좌우 150px·상하 90px,
+ *          --safe-x / --safe-y 로 변경)을 넘는 것을 알려 준다. 실제 글꼴로 잰 값이다. 지나가는 중인 요소는 걸려도 무시한다.
  * 페이지에서 스크립트 오류가 나면 끝에 목록을 출력하고 종료 코드 2로 끝난다.
  * 필요: Node 18+, playwright (npm i -D playwright && npx playwright install chromium)
  */
@@ -58,6 +61,7 @@ function args(argv) {
   await page.goto(pathToFileURL(html).href + "?render=1");
   await page.waitForFunction(() => typeof window.seek === "function");
   await page.evaluate(() => document.fonts && document.fonts.ready);
+  await page.evaluate(() => window.ready || null);     // 페이지가 글꼴·사진 준비를 window.ready 로 알리면 기다린다
   const shot = async (t, file) => {
     await page.evaluate(async (tt) => { await window.seek(tt); }, t);
     await page.screenshot({ path: file, type: "jpeg", quality: +(o.quality || 92) });
@@ -67,10 +71,20 @@ function args(argv) {
     let times;
     if (o.stills === "beats") { const b = 60 / (film.bpm || 120); times = []; for (let t = 0; t < film.duration - 1e-6; t += b) times.push(+t.toFixed(4)); }
     else times = o.stills.split(",").map(Number).filter((x) => !Number.isNaN(x));
+    const mx = +(o["safe-x"] || 150) * W / 1920, my = +(o["safe-y"] || 90) * H / 1080; let flagged = 0;
     for (let i = 0; i < times.length; i++) {
       await shot(times[i], path.join(out, `s_${String(i + 1).padStart(4, "0")}_t${times[i].toFixed(2)}.jpg`));
+      if (o.safe) {
+        const bad = await page.evaluate(({ sel, mx, my, W, H }) => [...document.querySelectorAll(sel)].map((e) => {
+          const cs = getComputedStyle(e); if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity < 0.05) return null;
+          const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right < 0 || r.left > W || r.bottom < 0 || r.top > H) return null;
+          if (!(r.left < mx || r.right > W - mx || r.top < my || r.bottom > H - my)) return null;
+          return `${(e.textContent || e.id || e.tagName).trim().slice(0, 24)} [${Math.round(r.left)},${Math.round(r.top)} → ${Math.round(r.right)},${Math.round(r.bottom)}]`;
+        }).filter(Boolean), { sel: o.safe, mx, my, W, H });
+        if (bad.length) { flagged += bad.length; console.log(`  안전 여백 밖 (t=${times[i].toFixed(2)}): ` + bad.join(" · ")); }
+      }
     }
-    console.log(`스틸 ${times.length}장 → ${out}`);
+    console.log(`스틸 ${times.length}장 → ${out}` + (o.safe ? ` · 안전 여백을 넘는 요소 ${flagged}건` : ""));
   } else {
     const start = +(o.start || 0), end = +(o.end || film.duration);
     const n = Math.round((end - start) * fps);        // [start, end) 구간: 끝 프레임을 중복해 찍지 않는다(루프 안전)
