@@ -4,7 +4,7 @@
 재료: 내용 파일(JSON), 설계도(spec), 실사 배경판 폴더(plate_%05d.jpg), 문장별 음성 폴더(001.wav…), 배경음악.
 본편을 잘라 붙이지 않고, 글자가 없는 원본 재료(배경판·현장 영상) 위에 세로 화면용 글을 새로 얹는다.
 
-  A형  문제 → 해결 → 성과   (도입 전 현장 영상 2컷 + 3D 공정 2컷 + 성과 숫자 + 마무리)
+  A형  문제 → 해결 → 성과   (도입 전 현장 영상 2컷 + 도입 후 현장 영상 2컷(없으면 3D 공정 2컷) + 성과 숫자 + 마무리)
   B형  공정 따라가기        (전체 라인 + 공정 단계 전부 + 마무리)
   thumb 썸네일 2종          (본편용 1280x720, 숏폼용 1080x1920)
 
@@ -33,6 +33,7 @@ ap.add_argument("--font-bold", required=True)
 ap.add_argument("--kind", choices=["A", "B", "thumb"], required=True)
 ap.add_argument("--steps", default="", help="A형·썸네일에 쓸 공정 focus 이름 둘(쉼표)")
 ap.add_argument("--before", default="0,1", help="A형에 쓸 도입 전 현장 영상 번호 둘(0부터, 쉼표)")
+ap.add_argument("--after", default="0,1", help="A형에 쓸 도입 후 현장 영상 번호 둘(도입 후 영상 구간이 있으면 3D 장면 대신 쓴다)")
 ap.add_argument("--out", required=True, help="영상 파일. thumb 는 이름 앞머리(…_본편용.jpg, …_숏폼용.jpg)")
 ap.add_argument("--work", default="")
 ap.add_argument("--fps", type=int, default=24)
@@ -185,11 +186,12 @@ def seg_plate(i, t0, dur, card, mode="crop", fade=""):
     return out
 
 
-def seg_clip(i, file, start, dur, card, fade=""):
+def seg_clip(i, file, start, dur, card, fade="", crop=None):
     png = os.path.join(WORK, f"card{i:02d}.png")
     card.save(png)
     out = os.path.join(WORK, f"seg{i:02d}.mp4")
-    vf = f"fps={FPS},scale='if(gt(a,1),-2,{VS})':'if(gt(a,1),{VS},-2)':flags=lanczos,crop={VS}:{VS},eq=saturation=1.05:contrast=1.03"
+    cr = f"crop=iw*{crop[2]}:ih*{crop[3]}:iw*{crop[0]}:ih*{crop[1]}," if crop else ""  # 원본에 박힌 자막·표식을 피해 일부만 쓸 때
+    vf = f"fps={FPS},{cr}scale='if(gt(a,1),-2,{VS})':'if(gt(a,1),{VS},-2)':flags=lanczos,crop={VS}:{VS},eq=saturation=1.05:contrast=1.03"
     fc = f"[0:v]{vf},tpad=stop_mode=clone:stop_duration=4,pad={W}:{H}:{VX}:{VY}:color={PADC}[v];[v][1:v]overlay=0:0{fade}[o]"
     run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{dur + 0.5:.3f}", "-i", file, "-i", png,
          "-filter_complex", fc, "-map", "[o]", "-t", f"{dur:.3f}", *ENC, out])
@@ -381,11 +383,21 @@ if a.kind == "A":
             v = [voice(cap)]
             dd = need(v, 3.6)
             src = c["file"] if os.path.isabs(c["file"]) else os.path.normpath(os.path.join(cdir, c["file"]))
-            add(seg_clip(n, src, c.get("start", 0.0), dd, base_card(bf["headline"], tag=bf["tag"], tag_color=NAVY, title=c.get("label"), caption=cap)), dd, v)
+            add(seg_clip(n, src, c.get("start", 0.0), dd, base_card(bf["headline"], tag=bf["tag"], tag_color=NAVY, title=c.get("label"), caption=cap), crop=c.get("crop")), dd, v)
+            n += 1
+    af = next((s for s in secs("footage") if "후" in s.get("tag", "")), None)
+    if af:  # 도입 후 현장 영상이 있으면 3D 장면 대신 실제 모습을 쓴다
+        cdir = os.path.dirname(os.path.abspath(a.content))
+        for c in [af["clips"][int(x)] for x in a.after.split(",") if x.strip() and int(x) < len(af["clips"])][:2]:
+            cap = as_list(c.get("caption", ""))[0]
+            v = [voice(cap)]
+            dd = need(v, 3.6)
+            src = c["file"] if os.path.isabs(c["file"]) else os.path.normpath(os.path.join(cdir, c["file"]))
+            add(seg_clip(n, src, c.get("start", 0.0), dd, base_card(af["headline"], tag=af["tag"], tag_color=BLUE, title=c.get("label"), caption=cap), crop=c.get("crop")), dd, v)
             n += 1
     pick = [s for s in a.steps.split(",") if s] or list(tw)[-2:]
     tag3 = "3D 미리 보기" if "3D" in tour.get("headline", "") else "도입 후"
-    for name in pick[:2]:
+    for name in ([] if af else pick[:2]):
         k, st, t, dur = tw[name]
         cap = as_list(st["caption"])[0]
         v = [voice(cap)]

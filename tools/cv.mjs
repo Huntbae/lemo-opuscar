@@ -384,7 +384,8 @@ async function promo(contentArg, opt) {
         inputs.push('-ss', String(c.start), '-t', String(c.dur), '-i', c.path);
         const w = even(c.w * s.width), h = even(c.h * s.height), x = Math.round(c.x * s.width), y = Math.round(c.y * s.height);
         const fd = Math.min(0.25, c.dur / 4);
-        chains.push(`[${i + 1}:v]fps=${s.fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=yuva420p,fade=t=in:st=0:d=${fd}:alpha=1,fade=t=out:st=${(c.dur - fd).toFixed(3)}:d=${fd}:alpha=1,setpts=PTS-STARTPTS+${c.t0}/TB[c${i}]`);
+        const cr = Array.isArray(c.crop) && c.crop.length === 4 ? `crop=iw*${c.crop[2]}:ih*${c.crop[3]}:iw*${c.crop[0]}:ih*${c.crop[1]},` : ''; // 원본에 박힌 자막·표식을 피해 일부만 쓸 때
+        chains.push(`[${i + 1}:v]fps=${s.fps},${cr}scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=yuva420p,fade=t=in:st=0:d=${fd}:alpha=1,fade=t=out:st=${(c.dur - fd).toFixed(3)}:d=${fd}:alpha=1,setpts=PTS-STARTPTS+${c.t0}/TB[c${i}]`);
         chains.push(`[${last}][c${i}]overlay=${x}:${y}:enable='between(t,${c.t0},${(c.t0 + c.dur).toFixed(3)})':eof_action=pass[o${i}]`);
         last = `o${i}`;
       });

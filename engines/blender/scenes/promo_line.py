@@ -27,7 +27,10 @@ spec_path = os.environ.get("CV_PROMO_SPEC") or os.path.join(os.path.dirname(os.p
 with open(spec_path, encoding="utf8") as fh:
     S = json.load(fh)
 L3, V3 = S["line3d"], S["view3d"]
+LK = L3.get("look", {})  # 현장 분위기(바닥·도장 색)
 scene = ctx.scene
+ENGINE = ctx.engine if ctx.engine != "auto" else ("eevee" if cv._has_gpu_for_eevee() else "cycles")
+CYC = ENGINE == "cycles"  # 경로 추적(Cycles): 빛이 벽과 바닥에 되비치는 것까지 계산해 가장 사실적이다
 
 
 def B(p):
@@ -150,8 +153,35 @@ def add_sphere(loc, r, material, squash=1.0, parent=None):
 
 
 # --------------------------------------------------------------------------- Blender 축으로 바로 쌓는 도우미(잔손질용)
+_CUBE_F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+
+
+def boxes_mesh(name, items, material, parent=None):
+    """상자 여러 개를 한 덩어리 메시로 만든다(물체 수를 줄여 장면을 빨리 짓는다). items: (자리, 크기, y축 기울기) 목록."""
+    verts, faces = [], []
+    for loc, size, tilt in items:
+        n0 = len(verts)
+        ct, st = math.cos(tilt), math.sin(tilt)
+        for x in (-1, 1):
+            for y in (-1, 1):
+                for z in (-1, 1):
+                    vx, vy, vz = x * size[0] / 2, y * size[1] / 2, z * size[2] / 2
+                    verts.append((loc[0] + vx * ct + vz * st, loc[1] + vy, loc[2] - vx * st + vz * ct))
+        faces += [tuple(n0 + i for i in f) for f in _CUBE_F]
+    obj = cv.mesh_object(name, verts, faces, material, smooth=False)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
 def bx(loc, size, material, parent=None, bevel=None, rot=None):
     """Blender 축 (x, y, z) 크기의 상자."""
+    if bevel == 0:  # 모서리를 다듬지 않는 상자는 연산자 없이 바로 만든다(훨씬 빠르다)
+        obj = boxes_mesh("bx", [((0, 0, 0), size, 0.0)], material, parent)
+        obj.location = loc
+        if rot:
+            obj.rotation_euler = rot
+        return obj
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
     obj = bpy.context.active_object
     obj.scale = size
@@ -211,7 +241,7 @@ def set_blend(m):
 DETAIL = os.environ.get("CV_PLATE_DETAIL", "1") != "0"  # 0이면 예전처럼 단순 도형만
 
 # --------------------------------------------------------------------------- 공장 환경: 바닥, 안전선, 벽, 지붕, 조명, 뒤쪽 선반
-cv.sky_world(ctx, "#eef2f6", "#cfd6dd", strength=float(os.environ.get("CV_PLATE_WORLD", 0.22)))
+cv.sky_world(ctx, "#eef2f6", "#cfd6dd", strength=float(os.environ.get("CV_PLATE_WORLD", 0.12 if CYC else 0.22)))
 # 높은 창에서 드는 빛(Python 판의 빛 방향과 같게 왼쪽 앞 위에서)
 cv.sun_light((-5.0, -6.5, 12.0), energy=float(os.environ.get("CV_PLATE_SUN", 2.2)), color="#fff1dc", angle_deg=4.0)
 
@@ -222,7 +252,7 @@ ROOF = 8.4   # 트러스 높이
 WALL_H = 13.0  # 뒷벽 높이(높은 카메라에서도 벽 위가 보이지 않게)
 
 # 바닥: 초록 에폭시. 얼룩(닳은 자리)과 거칠기 차이, 잔 요철을 준다.
-floor_mat = pbr("Floor", "#3A7A5C", 0.0, 0.3, coat=0.45)
+floor_mat = pbr("Floor", "#3A7A5C", 0.0, 0.3, coat=0.2 if LK.get("floor") else 0.45)
 nt = floor_mat.node_tree
 bsdf = node_of(floor_mat, "BSDF_PRINCIPLED")
 if "Coat Roughness" in bsdf.inputs:
@@ -234,16 +264,35 @@ fine = nt.nodes.new("ShaderNodeTexNoise")
 fine.inputs["Scale"].default_value = 9.0
 fine.inputs["Detail"].default_value = 5.0
 rough = nt.nodes.new("ShaderNodeMapRange")
-rough.inputs["To Min"].default_value = 0.2
-rough.inputs["To Max"].default_value = 0.46
+rough.inputs["To Min"].default_value = LK.get("floor_rough", [0.2, 0.46])[0]
+rough.inputs["To Max"].default_value = LK.get("floor_rough", [0.2, 0.46])[1]
 nt.links.new(big.outputs["Fac"], rough.inputs["Value"])
 nt.links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
 tone = nt.nodes.new("ShaderNodeMix")
 tone.data_type = "RGBA"
-tone.inputs["A"].default_value = cv.srgb("#2F6A4F")
-tone.inputs["B"].default_value = cv.srgb("#46886A")
+tone.inputs["A"].default_value = cv.srgb(LK.get("floor", ["#2F6A4F", "#46886A"])[0])
+tone.inputs["B"].default_value = cv.srgb(LK.get("floor", ["#2F6A4F", "#46886A"])[1])
 nt.links.new(big.outputs["Fac"], tone.inputs["Factor"])
-nt.links.new(tone.outputs["Result"], bsdf.inputs["Base Color"])
+if LK.get("floor"):  # 오래 쓴 바닥: 바퀴 자국과 먼지 얼룩
+    dirt = nt.nodes.new("ShaderNodeTexNoise")
+    dirt.inputs["Scale"].default_value = 1.7
+    dirt.inputs["Detail"].default_value = 10.0
+    dirt.inputs["Roughness"].default_value = 0.7
+    dmap = nt.nodes.new("ShaderNodeMapRange")
+    dmap.inputs["From Min"].default_value = 0.38
+    dmap.inputs["From Max"].default_value = 0.72
+    dmap.inputs["To Min"].default_value = 1.0
+    dmap.inputs["To Max"].default_value = 0.62
+    dmul = nt.nodes.new("ShaderNodeMix")
+    dmul.data_type = "RGBA"
+    dmul.blend_type = "MULTIPLY"
+    dmul.inputs["Factor"].default_value = 1.0
+    nt.links.new(dirt.outputs["Fac"], dmap.inputs["Value"])
+    nt.links.new(tone.outputs["Result"], dmul.inputs["A"])
+    nt.links.new(dmap.outputs["Result"], dmul.inputs["B"])
+    nt.links.new(dmul.outputs["Result"], bsdf.inputs["Base Color"])
+else:
+    nt.links.new(tone.outputs["Result"], bsdf.inputs["Base Color"])
 bump = nt.nodes.new("ShaderNodeBump")
 bump.inputs["Strength"].default_value = 0.06
 bump.inputs["Distance"].default_value = 0.01
@@ -340,7 +389,7 @@ for lx in (-15.0, -9.0, -3.0, 3.0, 9.0, 15.0):
         light.shadow_soft_size = 0.35
         light.color = (1.0, 0.97, 0.92)
         light.specular_factor = 0.25  # 바닥에 동그란 흰 점으로 찍히지 않게
-        light.use_shadow = abs(lz + 1.0) < 0.1 and abs(lx) < 13  # 그림자는 라인 바로 위 줄만(그림자 버퍼와 렌더 시간을 아낀다)
+        light.use_shadow = CYC or (abs(lz + 1.0) < 0.1 and abs(lx) < 13)  # EEVEE에서는 그림자를 라인 바로 위 줄만(그림자 버퍼와 렌더 시간을 아낀다)
         for attr, val in (("use_shadow_jitter", True), ("shadow_jitter_overblur", 8.0)):
             if hasattr(light, attr):
                 setattr(light, attr, val)
@@ -400,10 +449,34 @@ def paint(name, color, rough=0.34, coat=0.5, metallic=0.0):
     t.links.new(co.outputs["Object"], n.inputs["Vector"])
     t.links.new(n.outputs["Fac"], r.inputs["Value"])
     t.links.new(r.outputs["Result"], node_of(m, "BSDF_PRINCIPLED").inputs["Roughness"])
+    if LK.get("worn"):  # 오래 쓴 설비: 큰 얼룩으로 색을 조금 죽인다
+        g = t.nodes.new("ShaderNodeTexNoise")
+        g.inputs["Scale"].default_value = 3.2
+        g.inputs["Detail"].default_value = 9.0
+        g.inputs["Roughness"].default_value = 0.65
+        gm = t.nodes.new("ShaderNodeMapRange")
+        gm.inputs["From Min"].default_value = 0.35
+        gm.inputs["From Max"].default_value = 0.75
+        gm.inputs["To Min"].default_value = 1.0
+        gm.inputs["To Max"].default_value = 0.7
+        mul = t.nodes.new("ShaderNodeMix")
+        mul.data_type = "RGBA"
+        mul.blend_type = "MULTIPLY"
+        mul.inputs["Factor"].default_value = 1.0
+        mul.inputs["A"].default_value = cv.srgb(color)
+        t.links.new(co.outputs["Object"], g.inputs["Vector"])
+        t.links.new(g.outputs["Fac"], gm.inputs["Value"])
+        t.links.new(gm.outputs["Result"], mul.inputs["B"])
+        t.links.new(mul.outputs["Result"], node_of(m, "BSDF_PRINCIPLED").inputs["Base Color"])
     return m
 
 
-M_ORANGE = paint("RobotOrange", "#E05A1E", 0.3, 0.6)
+M_ORANGE = paint("RobotOrange", LK.get("robot", "#E05A1E"), 0.34 if LK.get("robot") else 0.3, 0.35 if LK.get("robot") else 0.6)
+M_IVORY = paint("RobotIvory", "#E4E0D2", 0.36, 0.35)
+M_CREAM = paint("RackCream", "#DDD8C6", 0.5, 0.15)
+M_HOSE_Y = pbr("CableYellow", "#D8B21C", 0.0, 0.5)
+M_HOSE_B = pbr("AirHoseBlue", "#2A62B8", 0.0, 0.45)
+M_PRESS = paint("PressPart", "#C2C7CC", 0.42, 0.0, metallic=0.55)
 M_DARK = paint("RobotDark", "#22252A", 0.45, 0.2, metallic=0.3)
 M_STEEL = paint("ToolSteel", "#B9C0C8", 0.3, 0.0, metallic=1.0)
 M_JIG = paint("JigSteel", "#5E6873", 0.42, 0.1, metallic=0.85)
@@ -530,20 +603,31 @@ ROBOTS = []
 
 
 def build_robot(p):
-    """6축 산업용 로봇. 받침-선회축(J1)-어깨(J2)-팔꿈치(J3)-손목 순으로 엮어 프레임마다 자세를 잡는다."""
+    """6축 산업용 로봇. 받침-선회축(J1)-어깨(J2)-팔꿈치(J3)-손목 순으로 엮어 프레임마다 자세를 잡는다.
+    heavy=True 면 대형(200kg급) 로봇답게 받침대, 균형 실린더, 팔 위 중계함, 배선 다발을 더한다. color: orange | white."""
     bxs, _, bzs = p["base"]
     sh, L1, L2 = p.get("shoulder_y", 0.86), p["l1"], p["l2"]
-    base = cv.empty(p["id"] + "_base", B((bxs, 0, bzs)))
+    heavy, rz = bool(p.get("heavy")), float(p.get("riser", 0.0))
+    MB = M_IVORY if p.get("color") == "white" else M_ORANGE  # 몸통 도장
+    floor0 = cv.empty(p["id"] + "_floor", B((bxs, 0, bzs)))
+    base = child(p["id"] + "_base", (0, 0, rz), floor0)
+    if rz > 0:  # 받침대(라이저): 두꺼운 철판 상자 + 바닥판 + 앵커 볼트 + 보강 리브
+        bx((0, 0, 0.012), (1.24, 1.24, 0.024), M_JIG, floor0, bevel=0.004)
+        bx((0, 0, rz / 2 + 0.01), (0.98, 0.98, rz - 0.02), M_CREAM, floor0, bevel=0.01)
+        for a_ in range(4):
+            ca, sa = math.cos(a_ * math.pi / 2), math.sin(a_ * math.pi / 2)
+            bx((ca * 0.55, sa * 0.55, 0.1), (0.14 if ca else 0.02, 0.02 if ca else 0.14, 0.16), M_CREAM, floor0, bevel=0.003)
+            cy((0.56 * (ca - sa), 0.56 * (sa + ca), 0.035), 0.022, 0.03, M_STEEL, parent=floor0, verts=6)
     bx((0, 0, 0.03), (0.96, 0.96, 0.06), M_DARK, base, bevel=0.01)
     for sx_ in (-0.4, 0.4):
         for sy_ in (-0.4, 0.4):
             cy((sx_, sy_, 0.07), 0.03, 0.03, M_STEEL, parent=base, verts=6)
-    cy((0, 0, 0.16), 0.37, 0.2, M_ORANGE, parent=base)
+    cy((0, 0, 0.16), 0.37, 0.2, MB, parent=base)
     if p.get("renewed"):
         cy((0, 0, 0.275), 0.385, 0.05, M_BLUE, parent=base)
         bx((0, -0.38, 0.16), (0.3, 0.02, 0.12), M_BLUE, base, bevel=0.004)
     # 로봇 제어기(뒤쪽 울타리 앞)와 교시 조작기, 바닥 배선 덮개
-    ctl = child(p["id"] + "_ctl", (0.82, 0.74, 0), base)
+    ctl = child(p["id"] + "_ctl", (0.82, 0.74, 0), floor0)
     bx((0, 0, 0.05), (0.56, 0.5, 0.1), M_DARK, ctl, bevel=0.004)
     bx((0, 0, 0.52), (0.54, 0.48, 0.84), M_CAB, ctl, bevel=0.012)
     bx((0, -0.243, 0.52), (0.44, 0.006, 0.7), M_DARK, ctl, bevel=0)
@@ -552,30 +636,67 @@ def build_robot(p):
     cy((-0.12, -0.258, 0.8), 0.028, 0.02, pbr(p["id"] + "_estop", "#D9534F", 0.0, 0.4), axis="Y", parent=ctl, verts=16)
     bx((-0.12, -0.27, 0.62), (0.16, 0.035, 0.11), M_DARK, ctl, bevel=0.01)
     bx((-0.12, -0.29, 0.63), (0.11, 0.004, 0.07), M_SCREEN, ctl, bevel=0)
-    bx((0.41, 0.37, 0.02), (0.84, 0.14, 0.035), M_PLATE, base, bevel=0.006)
-    bx((0, 0.56, 0.02), (0.14, 0.26, 0.035), M_PLATE, base, bevel=0.006)
+    bx((0.41, 0.37, 0.02), (0.84, 0.14, 0.035), M_PLATE, floor0, bevel=0.006)
+    bx((0, 0.56, 0.02), (0.14, 0.26, 0.035), M_PLATE, floor0, bevel=0.006)
     j1 = child(p["id"] + "_j1", (0, 0, 0.26), base)
-    cy((0, 0, 0.19), 0.31, 0.38, M_ORANGE, parent=j1)
-    bx((-0.1, 0, 0.47), (0.56, 0.44, 0.3), M_ORANGE, j1, bevel=0.06)
+    cy((0, 0, 0.19), 0.31, 0.38, MB, parent=j1)
+    bx((-0.1, 0, 0.47), (0.56, 0.44, 0.3), MB, j1, bevel=0.06)
     cy((-0.42, 0, 0.44), 0.13, 0.26, M_DARK, axis="X", parent=j1)
+    if heavy:  # 선회 몸통 옆의 모터 덮개와 배선 인입구, 뒤쪽 균형추 받침
+        cy((0.05, 0.25, 0.3), 0.1, 0.2, M_DARK, axis="Y", parent=j1)
+        bx((-0.36, 0, 0.2), (0.2, 0.36, 0.22), MB, j1, bevel=0.03)
+        cy((-0.3, -0.2, 0.12), 0.05, 0.3, M_RUBBER, axis="X", parent=j1, verts=14)
     j2 = child(p["id"] + "_j2", (0, 0, sh - 0.26), j1)
-    cy((0, 0, 0), 0.23, 0.56, M_ORANGE, axis="Y", parent=j2)
+    cy((0, 0, 0), 0.23, 0.56, MB, axis="Y", parent=j2)
     cy((0, 0.34, 0), 0.15, 0.16, M_DARK, axis="Y", parent=j2)
     cy((0, -0.3, 0), 0.19, 0.04, M_DARK, axis="Y", parent=j2)
-    bx((0, 0, L1 / 2), (0.2, 0.3, L1), M_ORANGE, j2, bevel=0.06)
+    bx((0, 0, L1 / 2), (0.2, 0.3, L1), MB, j2, bevel=0.06)
     bx((0.0, 0.16, L1 / 2), (0.12, 0.03, L1 * 0.7), M_DARK, j2, bevel=0.01)
     cy((-0.14, -0.1, L1 / 2), 0.034, L1 * 0.92, M_RUBBER, parent=j2, verts=12)
+    if heavy:  # 아래팔 옆의 균형 실린더(스프링 밸런서)와 노란 배선
+        cy((-0.2, 0.19, L1 * 0.3), 0.085, L1 * 0.62, M_DARK, parent=j2, verts=24)
+        cy((-0.2, 0.19, L1 * 0.72), 0.03, L1 * 0.3, M_STEEL, parent=j2, verts=12)
+        cy((-0.2, 0.19, -0.04), 0.06, 0.1, MB, axis="Y", parent=j2, verts=16)
+        cy((0.13, -0.13, L1 / 2), 0.014, L1 * 0.96, M_HOSE_Y, parent=j2, verts=8)
+        cy((0.105, -0.16, L1 / 2), 0.045, L1 * 0.86, M_RUBBER, parent=j2, verts=14)
+        bx((0, -0.158, L1 * 0.55), (0.14, 0.012, 0.09), pbr(p["id"] + "_plate", "#ECE9DF", 0.0, 0.5), j2, bevel=0)
     j3 = child(p["id"] + "_j3", (0, 0, L1), j2)
-    cy((0, 0, 0), 0.2, 0.5, M_ORANGE, axis="Y", parent=j3)
+    cy((0, 0, 0), 0.2, 0.5, MB, axis="Y", parent=j3)
     cy((0, -0.31, 0), 0.13, 0.14, M_DARK, axis="Y", parent=j3)
-    bx((0.18, 0, 0.03), (0.5, 0.28, 0.27), M_ORANGE, j3, bevel=0.06)
-    cy((L2 * 0.62, 0, 0), 0.095, L2 * 0.72, M_ORANGE, axis="X", parent=j3)
+    bx((0.18, 0, 0.03), (0.5, 0.28, 0.27), MB, j3, bevel=0.06)
+    cy((L2 * 0.62, 0, 0), 0.095, L2 * 0.72, MB, axis="X", parent=j3)
     cy((L2 * 0.5, -0.12, 0.13), 0.03, L2 * 0.8, M_RUBBER, axis="X", parent=j3, verts=12)
     cy((L2 - 0.03, 0, 0), 0.115, 0.14, M_DARK, axis="X", parent=j3)
+    if heavy:  # 위팔 뒤의 손목 모터 세 개, 팔 위 중계함(용접 타이머·밸브), 손목까지 가는 배선 다발
+        for k_, (yy, zz) in enumerate(((-0.09, 0.08), (0.09, 0.08), (0, -0.07))):
+            cy((-0.2, yy, zz), 0.062, 0.26, M_DARK, axis="X", parent=j3, verts=18)
+            cy((-0.335, yy, zz), 0.05, 0.02, pbr(f"{p['id']}_cap{k_}", "#B6352B", 0.0, 0.45), axis="X", parent=j3, verts=18)
+        bx((0.2, 0.0, 0.29), (0.36, 0.3, 0.24), M_CAB, j3, bevel=0.015)
+        bx((0.2, -0.152, 0.29), (0.26, 0.006, 0.15), M_DARK, j3, bevel=0)
+        cy((L2 * 0.6, 0.11, 0.15), 0.05, L2 * 0.66, M_RUBBER, axis="X", parent=j3, verts=14)
+        cy((L2 * 0.6, 0.17, 0.11), 0.013, L2 * 0.7, M_HOSE_Y, axis="X", parent=j3, verts=8)
+        cy((L2 * 0.6, 0.05, 0.19), 0.011, L2 * 0.7, M_HOSE_B, axis="X", parent=j3, verts=8)
+        for k_ in range(3):
+            bx((L2 * (0.36 + 0.24 * k_), 0.11, 0.12), (0.03, 0.14, 0.1), M_DARK, j3, bevel=0.004)
     wr = child(p["id"] + "_wrist", (L2, 0, 0), j3)
     cy((0, 0, -0.04), 0.09, 0.06, M_STEEL, parent=wr)
     tool, carried = p.get("tool", "spot"), None
-    if tool == "spot":  # 스폿 용접 건: 변압기 + 가압 실린더 + 구리 전극
+    if tool == "spot" and heavy:  # 대형 스폿 용접 건: 변압기 상자 + 가압 실린더 + 구리 암과 전극, 냉각수·케이블
+        bx((0, 0, -0.15), (0.2, 0.24, 0.18), M_DARK, wr, bevel=0.02)
+        bx((-0.2, 0, -0.36), (0.3, 0.3, 0.36), M_DARK, wr, bevel=0.03)
+        bx((-0.2, -0.155, -0.34), (0.2, 0.01, 0.12), M_YELLOW, wr, bevel=0)
+        bx((-0.2, 0.155, -0.4), (0.18, 0.01, 0.06), pbr(p["id"] + "_gunplate", "#ECE9DF", 0.0, 0.5), wr, bevel=0)
+        cy((0.03, 0, -0.36), 0.07, 0.3, M_STEEL, parent=wr)
+        cy((0.03, 0, -0.19), 0.085, 0.05, M_DARK, parent=wr)
+        bx((0.03, 0, -0.55), (0.09, 0.07, 0.12), M_COPPER, wr, bevel=0.01)
+        cy((0.03, 0, -0.65), 0.026, 0.12, M_COPPER, parent=wr)
+        cy((0.03, 0, -0.725), 0.016, 0.05, M_COPPER, parent=wr)
+        bx((-0.07, 0, -0.56), (0.16, 0.05, 0.035), M_COPPER, wr, bevel=0.006)
+        cy((-0.05, 0.12, -0.2), 0.026, 0.36, M_RUBBER, parent=wr, verts=10)
+        cy((-0.1, -0.11, -0.2), 0.012, 0.34, M_HOSE_B, parent=wr, verts=8)
+        cy((-0.14, -0.11, -0.2), 0.012, 0.34, pbr(p["id"] + "_hose_r", "#B6352B", 0.0, 0.45), parent=wr, verts=8)
+        tool_len, tip_x = 0.75, 0.03
+    elif tool == "spot":  # 스폿 용접 건: 변압기 + 가압 실린더 + 구리 전극
         bx((0, 0, -0.14), (0.16, 0.2, 0.16), M_DARK, wr, bevel=0.02)
         bx((-0.15, 0, -0.3), (0.24, 0.26, 0.3), M_DARK, wr, bevel=0.03)
         bx((-0.15, -0.135, -0.3), (0.16, 0.01, 0.1), M_YELLOW, wr, bevel=0)
@@ -590,14 +711,39 @@ def build_robot(p):
         cy((0, 0, -0.5), 0.03, 0.1, M_STEEL, parent=wr)
         cy((0, 0, -0.575), 0.012, 0.06, M_COPPER, parent=wr)
         cy((0.05, 0.06, -0.2), 0.018, 0.34, M_RUBBER, parent=wr, verts=10)
+        if heavy:  # 스터드 볼트 공급 호스와 건 받침
+            bx((0, 0, -0.1), (0.2, 0.2, 0.1), M_DARK, wr, bevel=0.02)
+            cy((-0.07, -0.05, -0.2), 0.022, 0.36, M_HOSE_B, parent=wr, verts=10)
         tool_len, tip_x = 0.6, 0.0
     elif tool == "co2":  # CO2 용접 토치 + 팔 위의 와이어 송급기
         cy((0, 0, -0.2), 0.045, 0.3, M_DARK, parent=wr)
         cy((0.04, 0, -0.44), 0.022, 0.22, M_DARK, parent=wr, rot=(0, -0.35, 0))
         cy((0.085, 0, -0.565), 0.02, 0.07, M_COPPER, parent=wr, rot=(0, -0.35, 0))
-        bx((L2 * 0.45, 0.2, 0.2), (0.32, 0.14, 0.22), M_BLUE, j3, bevel=0.02)
-        cy((L2 * 0.45, 0.28, 0.2), 0.09, 0.02, M_DARK, axis="Y", parent=j3)
+        bx((L2 * 0.45, 0.2, 0.2 if not heavy else -0.02), (0.32, 0.14, 0.22), M_BLUE, j3, bevel=0.02)
+        cy((L2 * 0.45, 0.28, 0.2 if not heavy else -0.02), 0.09, 0.02, M_DARK, axis="Y", parent=j3)
         tool_len, tip_x = 0.6, 0.1
+    elif tool == "frame":  # 틀형 그리퍼: 알루미늄 각관 틀 + 공압 클램프 + 위치 핀. 차체 판을 잡아 옮긴다.
+        bx((0, 0, -0.12), (0.2, 0.2, 0.18), M_DARK, wr, bevel=0.02)
+        bx((0, 0, -0.23), (0.34, 0.34, 0.03), M_STEEL, wr, bevel=0.004)
+        fw, fd, fz = 1.36, 0.86, -0.28
+        for sy_ in (-fd / 2, 0.0, fd / 2):
+            bx((0, sy_, fz), (fw, 0.06, 0.06), M_ALU, wr, bevel=0.005)
+        for sx_ in (-fw / 2, -fw / 6, fw / 6, fw / 2):
+            bx((sx_, 0, fz), (0.06, fd + 0.06, 0.06), M_ALU, wr, bevel=0.005)
+        for sx_ in (-fw / 2, fw / 2):
+            for sy_ in (-fd / 2 + 0.08, fd / 2 - 0.08):
+                sgn = 1 if sx_ > 0 else -1
+                bx((sx_, sy_, fz - 0.08), (0.1, 0.09, 0.14), M_DARK, wr, bevel=0.008)
+                cy((sx_ + sgn * 0.02, sy_, fz + 0.1), 0.035, 0.17, M_YELLOW, parent=wr, verts=16)
+                bx((sx_ - sgn * 0.07, sy_, fz - 0.15), (0.16, 0.035, 0.028), M_STEEL, wr, bevel=0.004)
+        for sx_ in (-fw / 6, fw / 6):
+            cy((sx_, 0, fz - 0.08), 0.014, 0.12, M_STEEL, parent=wr, verts=10)
+        cy((0.1, 0.2, fz + 0.06), 0.012, 0.5, M_HOSE_B, axis="X", parent=wr, verts=8)
+        bx((0.22, -0.2, fz + 0.07), (0.16, 0.1, 0.08), M_BLUE, wr, bevel=0.008)
+        carried = panel_mesh(p["id"] + "_carried", 1.25, 0.8, hump=False)
+        carried.location = (0, 0, fz - 0.165)
+        carried.parent = wr
+        tool_len, tip_x = 0.45, 0.0
     else:  # 핸들링 그리퍼(흡착 컵 네 개)와 들고 있는 판
         bx((0, 0, -0.13), (0.12, 0.12, 0.2), M_DARK, wr, bevel=0.02)
         bx((0, 0, -0.24), (1.0, 0.07, 0.06), M_STEEL, wr, bevel=0.01)
@@ -625,7 +771,7 @@ def build_robot(p):
         ld.use_shadow = False
         lamp = bpy.data.objects.new(p["id"] + "_arc", ld)
         scene.collection.objects.link(lamp)
-    ROBOTS.append(dict(p=p, base=(bxs, -bzs), j1=j1, j2=j2, j3=j3, wr=wr, sh=sh, L1=L1, L2=L2, tool=tool, tool_len=tool_len, tip_x=tip_x, sparks=sparks, lamp=lamp, carried=carried))
+    ROBOTS.append(dict(p=p, base=(bxs, -bzs), j1=j1, j2=j2, j3=j3, wr=wr, sh=sh + rz, L1=L1, L2=L2, tool="grip" if tool == "frame" else tool, tool_len=tool_len, tip_x=tip_x, sparks=sparks, lamp=lamp, carried=carried))
 
 
 def panel_mesh(name, w, d, hump=True):
@@ -684,11 +830,30 @@ def build_jig(p):
     sheet = panel_mesh("panel", pw, pd, hump=p.get("hump", True))
     sheet.location = (0, 0, 0.722)
     sheet.parent = root
+    if p.get("heavy"):  # 현장 지그답게: 앞뒤 클램프 열, 위치 핀 기둥, 밸브 함과 공압 호스, 바닥 고정판, 케이블 덕트
+        for sy_ in (-pd / 2 - 0.05, pd / 2 + 0.05):
+            sgn = 1 if sy_ > 0 else -1
+            for sx_ in (-pw / 2 + 0.2, 0.0, pw / 2 - 0.2):
+                bx((sx_, sy_, 0.72), (0.1, 0.09, 0.16), M_CREAM, root, bevel=0.008)
+                cy((sx_, sy_ + sgn * 0.03, 0.9), 0.036, 0.2, M_YELLOW, parent=root, rot=(-sgn * 0.3, 0, 0), verts=16)
+                bx((sx_, sy_ - sgn * 0.08, 0.812), (0.04, 0.2, 0.03), M_STEEL, root, bevel=0.004)
+                cy((sx_, sy_ - sgn * 0.16, 0.79), 0.015, 0.035, M_COPPER, parent=root, verts=10)
+                cy((sx_ + 0.03, sy_ + sgn * 0.05, 0.7), 0.006, 0.3, M_HOSE_B, parent=root, verts=6)
+        for sx_ in (-pw / 2 + 0.42, pw / 2 - 0.42):
+            cy((sx_, 0, 0.7), 0.03, 0.1, M_STEEL, parent=root, verts=14)
+        bx((w / 2 - 0.22, -d / 2 - 0.03, 0.4), (0.3, 0.07, 0.2), M_BLUE, root, bevel=0.01)
+        bx((-w / 2 + 0.3, -d / 2 - 0.02, 0.42), (0.22, 0.05, 0.14), M_CAB, root, bevel=0.008)
+        for k_ in range(5):
+            cy((w / 2 - 0.34 + k_ * 0.06, -d / 2 - 0.05, 0.53), 0.007, 0.08, M_HOSE_B, parent=root, verts=6)
+        bx((0, d / 2 + 0.16, 0.04), (w + 0.5, 0.12, 0.07), M_PLATE, root, bevel=0.006)
+        for sx_ in (-w / 2 - 0.02, w / 2 + 0.02):
+            bx((sx_, 0, 0.012), (0.22, d + 0.2, 0.024), M_JIG, root, bevel=0.004)
 
 
 def build_fence(p):
     """안전 울타리: 노란 기둥 + 아래는 노란 철판, 위는 검은 철망."""
     h = p.get("h", 2.0)
+    mesh_m = M_MESH_Y if p.get("style") == "yellow" else M_MESH
     for (xa, za), (xb, zb) in p["segments"]:
         length = math.hypot(xb - xa, zb - za)
         n = max(1, round(length / 1.9))
@@ -706,8 +871,8 @@ def build_fence(p):
             m_ = bpy.context.active_object
             m_.scale = (seg, h - 0.19, 1)
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-            m_.data.materials.append(M_MESH)
-            for zz in (0.16, 1.02, h - 0.03):
+            m_.data.materials.append(mesh_m)
+            for zz in ((0.16, h - 0.03) if h < 1.5 else (0.16, 1.02, h - 0.03)):
                 bx((px_, -pz_, zz), (seg, 0.03, 0.03), M_YELLOW, bevel=0.003, rot=(0, 0, ang))
 
 
@@ -901,7 +1066,72 @@ def build_bowl(p):
         bx(((R + 0.012) * math.cos(a), (R + 0.012) * math.sin(a), 1.2), (0.03, 0.08, 0.3), M_JIG, root, bevel=0.004, rot=(0, 0, a))
 
 
-BUILDERS = {"robot6": build_robot, "weldjig": build_jig, "fence": build_fence, "cabinet": build_cabinet,
+def build_stillage(p):
+    """철제 적재대(스틸리지): 크림색 각관 틀 + 바닥 받침 + 뒤·옆 살. 안에 프레스 부품(판)을 세워 싣는다.
+    fill 0~1 만큼 채운다. 틀·받침·판을 각각 한 덩어리 메시로 만들어 여러 대를 세워도 가볍다."""
+    cx, _, cz = p["pos"]
+    w, h, d = p.get("size", [1.6, 2.0, 1.2])
+    root = cv.empty(p["id"], B((cx, 0, cz)))
+    root.rotation_euler = (0, 0, p.get("yaw", 0.0))
+    t = 0.06
+    fr, base, sheets = [], [], []
+    for sx_ in (-w / 2 + t / 2, w / 2 - t / 2):
+        for sy_ in (-d / 2 + t / 2, d / 2 - t / 2):
+            fr.append(((sx_, sy_, h / 2), (t, t, h), 0.0))
+            fr.append(((sx_, sy_, 0.008), (0.14, 0.14, 0.016), 0.0))
+        fr.append(((sx_, 0, 0.17), (t, d - t, t), 0.0))
+        fr.append(((sx_, 0, h - t / 2), (t, d - t, t), 0.0))
+        for zz in (h * 0.4, h * 0.7):
+            fr.append(((sx_, 0, zz), (0.04, d - t, 0.04), 0.0))
+    for sy_ in (-d / 2 + t / 2, d / 2 - t / 2):
+        fr.append(((0, sy_, 0.17), (w - t, t, t), 0.0))
+        fr.append(((0, sy_, h - t / 2), (w - t, t, t), 0.0))
+    for zz in (h * 0.4, h * 0.7):  # 뒤쪽 가로 살
+        fr.append(((0, d / 2 - t / 2, zz), (w - t, 0.04, 0.04), 0.0))
+    nb = max(2, round(w / 0.34))
+    for k_ in range(1, nb):
+        fr.append(((-w / 2 + k_ * w / nb, d / 2 - t / 2, (h + 0.17) / 2), (0.035, 0.035, h - 0.2), 0.0))
+    for k_ in range(5):  # 바닥 받침 살
+        base.append(((-w / 2 + (k_ + 0.5) * w / 5, 0, 0.19), (0.07, d - t, 0.03), 0.0))
+    n = int(round(p.get("fill", 0.0) * max(1, int((w - 0.3) / 0.11))))
+    for k_ in range(n):  # 세워 실은 판(조금씩 기울고 높이가 다르다)
+        ph_ = min(h - 0.45, 1.0 + 0.2 * ((k_ * 37 + int(cx * 10)) % 4) / 4)
+        sheets.append(((-w / 2 + 0.2 + k_ * 0.11, 0.0, 0.21 + ph_ / 2), (0.022, d - 0.22, ph_), 0.05 + 0.03 * (k_ % 3)))
+    boxes_mesh(p["id"] + "_frame", fr, M_CREAM, root)
+    boxes_mesh(p["id"] + "_base", base, M_JIG, root)
+    if sheets:
+        boxes_mesh(p["id"] + "_sheets", sheets, M_PRESS, root)
+        if not p.get("lite"):
+            bx((0, -d / 2 + 0.02, h * 0.72), (0.26, 0.006, 0.18), pbr(p["id"] + "_tag", "#F1EFE6", 0.0, 0.6), root, bevel=0)
+
+
+M_MESH_Y = pbr("WireMeshYellow", "#D9A916", 0.2, 0.5)
+_yt = M_MESH_Y.node_tree
+_yc = _yt.nodes.new("ShaderNodeTexCoord")
+_ys = _yt.nodes.new("ShaderNodeSeparateXYZ")
+_yt.links.new(_yc.outputs["Object"], _ys.inputs["Vector"])
+_yl = []
+for axis_ in ("X", "Y"):
+    _m = _yt.nodes.new("ShaderNodeMath")
+    _m.operation = "MULTIPLY"
+    _m.inputs[1].default_value = 22.0
+    _f = _yt.nodes.new("ShaderNodeMath")
+    _f.operation = "FRACT"
+    _l = _yt.nodes.new("ShaderNodeMath")
+    _l.operation = "LESS_THAN"
+    _l.inputs[1].default_value = 0.3
+    _yt.links.new(_ys.outputs[axis_], _m.inputs[0])
+    _yt.links.new(_m.outputs[0], _f.inputs[0])
+    _yt.links.new(_f.outputs[0], _l.inputs[0])
+    _yl.append(_l)
+_ym = _yt.nodes.new("ShaderNodeMath")
+_ym.operation = "MAXIMUM"
+_yt.links.new(_yl[0].outputs[0], _ym.inputs[0])
+_yt.links.new(_yl[1].outputs[0], _ym.inputs[1])
+_yt.links.new(_ym.outputs[0], node_of(M_MESH_Y, "BSDF_PRINCIPLED").inputs["Alpha"])
+set_blend(M_MESH_Y)
+
+BUILDERS = {"stillage": build_stillage, "robot6": build_robot, "weldjig": build_jig, "fence": build_fence, "cabinet": build_cabinet,
             "cobot": build_cobot, "conveyor": build_conveyor, "hopper": build_hopper, "bowlfeeder": build_bowl}
 skip_props = {p["id"] for p in PROPS if p.get("kind") in BUILDERS}
 
@@ -1043,7 +1273,7 @@ cam.data.sensor_height = 24.0
 cam.data.clip_start = 0.1
 cam.data.clip_end = 400
 cam.data.dof.use_dof = os.environ.get("CV_PLATE_DOF", "1") != "0"  # 초점이 맞은 설비 앞뒤를 살짝 흐린다
-cam.data.dof.aperture_fstop = 1.4
+cam.data.dof.aperture_fstop = float(os.environ.get("CV_PLATE_FSTOP", 2.8 if CYC else 1.4))
 KEYS = V3["camera"]
 
 
@@ -1112,15 +1342,33 @@ bpy.app.handlers.frame_change_pre.append(on_frame)
 engine = ctx.engine
 if engine == "auto":
     engine = "eevee" if cv._has_gpu_for_eevee() else "cycles"
+ctx.samples_given = bool(ctx.samples)
 if not ctx.samples:
     ctx.samples = int(os.environ.get("CV_PLATE_SAMPLES", 0)) or (24 if engine == "eevee" else 24)
+if not int(os.environ.get("CV_PLATE_SAMPLES", 0)) and engine == "cycles" and not ctx.samples_given:
+    ctx.samples = 64
 used = cv._use_eevee(ctx) if engine == "eevee" else cv._use_cycles(ctx)
+if engine == "cycles":  # 실내 조명이 여러 번 되비치도록 반사 횟수를 늘리고, 반짝이는 잡티는 눌러 준다
+    cyc = scene.cycles
+    cyc.max_bounces = 6
+    cyc.diffuse_bounces = 3
+    cyc.glossy_bounces = 3
+    cyc.transparent_max_bounces = 8
+    cyc.sample_clamp_indirect = 4.0
+    cyc.adaptive_threshold = 0.03
+    cyc.caustics_reflective = False
+    cyc.caustics_refractive = False
+    try:
+        cyc.denoiser = "OPENIMAGEDENOISE"
+        cyc.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    except Exception:  # noqa: BLE001
+        pass
 try:
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - High Contrast"
 except Exception:  # noqa: BLE001
     pass
-scene.view_settings.exposure = float(os.environ.get("CV_PLATE_EXPOSURE", -0.15))
+scene.view_settings.exposure = float(os.environ.get("CV_PLATE_EXPOSURE", -0.8 if engine == "cycles" else -0.15))
 ee = scene.eevee
 for attr, val in (("shadow_pool_size", "1024"), ("shadow_ray_count", 1), ("shadow_step_count", 6), ("use_fast_gi", True), ("fast_gi_distance", 6.0)):
     if hasattr(ee, attr):
@@ -1136,6 +1384,12 @@ settings.quality = 93
 settings.color_mode = "RGB"
 scene.render.use_file_extension = True
 os.makedirs(ctx.frames_dir, exist_ok=True)
+if sys.platform == "darwin":  # 긴 렌더 도중 컴퓨터가 잠들지 않게 한다(이 렌더가 끝나면 함께 풀린다)
+    try:
+        import subprocess
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+    except Exception:  # noqa: BLE001
+        pass
 
 stills = [float(x) for x in os.environ.get("CV_PLATE_STILLS", "").split(",") if x.strip()]
 if stills:

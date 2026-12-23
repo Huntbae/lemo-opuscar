@@ -205,6 +205,7 @@ parts, groups = [], []
 #   assembly 지그 컨베이어 + 협동로봇 2대(융착·스크류 체결) 조립 셀. 양 끝에서 작업자가 넣고 꺼낸다.
 #   weld     산업용 로봇 용접 라인: 용접 셀 5곳(스폿·스터드·CO2) + 언로딩·팔레트 적재. "line_renewed" 에 적은 셀의 로봇에 파란 띠.
 LINE_KIND = C.get("line", "inspect")
+LOOK3D = {}  # 실사 렌더의 바닥·도장 색 등 현장 분위기(비우면 기본값)
 PROPS = []  # 실사 렌더(Blender)가 단순 도형 대신 구체적인 설비를 세울 자리. 다른 엔진은 도형을 그대로 그린다.
 
 
@@ -428,6 +429,9 @@ elif LINE_KIND == "weld":
     WNAME = ["main", "spot", "stud", "respot", "final"]
     RENEW = set(C.get("line_renewed", ["spot", "stud", "respot"]))  # 새로 넣은(재제조) 로봇: 받침에 파란 띠를 두른다
     JZ, RZ = 0.45, -1.1
+    HEAVY = C.get("line_style") == "heavy"  # 대형 로봇 용접 라인의 현장 모습: 받침대 위 대형 로봇, 틀형 그리퍼, 낮은 노란 울타리, 철제 적재대
+    if HEAVY:
+        LOOK3D.update(floor=["#66796E", "#8A9A8F"], floor_rough=[0.34, 0.62], robot="#DD7A22", worn=True)
     def robot(cx, name, tool, phase, amp=0.3):
         """6축 산업용 로봇: 받침 + 몸통 + 어깨, 팔(묶음)은 지그 쪽을 향해 좌우로 조금씩 움직인다."""
         g1 = "arm_" + name
@@ -446,8 +450,11 @@ elif LINE_KIND == "weld":
             out += [box([1.12, 0.78, 0], [0.12, 0.3, 0.12], DARK, g=g1), box([1.12, 0.62, 0], [0.9, 0.05, 0.7], JIGBASE, g=g1), box([1.12, 0.55, 0], [1.0, 0.04, 0.78], SHEET, g=g1)]
         groups.append(dict(name=g1, pivot=[cx, 0.86, RZ], anim="sway", yaw0=-math.pi / 2, amp=amp, speed=1.25, phase=phase))
         grip = tool == "grip"
-        PROPS.append(dict(id="robot_" + name, kind="robot6", base=[cx, 0.0, RZ], shoulder_y=0.86, l1=1.15 if grip else 0.95, l2=1.25 if grip else 1.0,
-                          tool=tool, mode="grip" if grip else "weld", yaw0=-math.pi / 2, amp=amp, phase=phase, renewed=name in RENEW, reach_z=JZ, hump=not grip))
+        rp = dict(id="robot_" + name, kind="robot6", base=[cx, 0.0, RZ], shoulder_y=0.86, l1=1.15 if grip else 0.95, l2=1.25 if grip else 1.0,
+                  tool=tool, mode="grip" if grip else "weld", yaw0=-math.pi / 2, amp=amp, phase=phase, renewed=name in RENEW, reach_z=JZ, hump=not grip)
+        if HEAVY:
+            rp.update(heavy=True, riser=0.28, shoulder_y=0.98, l1=1.3 if grip else 1.12, l2=1.42 if grip else 1.18, color="white" if grip else "orange", tool="frame" if grip else tool)
+        PROPS.append(rp)
         return tag(out, "robot_" + name)
 
     def jig(cx, hump=True):
@@ -459,7 +466,7 @@ elif LINE_KIND == "weld":
             for sz_ in (-0.5, 0.5):
                 out.append(box([cx + sx_, 0.79, JZ + sz_], [0.12, 0.22, 0.12], YELLOW))
         pid = f"jig_{cx:+.1f}"
-        PROPS.append(dict(id=pid, kind="weldjig", pos=[cx, 0.0, JZ], size=[1.7, 1.2], hump=hump))
+        PROPS.append(dict(id=pid, kind="weldjig", pos=[cx, 0.0, JZ], size=[1.7, 1.2], hump=hump, heavy=HEAVY))
         return tag(out, pid)
 
     # 0) 소물 부품 공급 선반
@@ -486,8 +493,13 @@ elif LINE_KIND == "weld":
     UX, PX = 6.6, 8.1
     parts += jig(UX, hump=False) + robot(UX, "unload", "grip", phase=2.1, amp=0.42)
     parts += [box([UX - 0.55, 0.86, JZ + 0.5], [0.1, 0.24, 0.1], TAG), box([UX + 0.55, 0.86, JZ + 0.5], [0.1, 0.24, 0.1], TAG), box([UX, 0.86, JZ - 0.5], [0.1, 0.24, 0.1], TAG)]  # 치수·사양 확인 센서
-    parts += [box([PX, 0.08, JZ], [1.2, 0.16, 1.5], PALLET), box([PX - 0.55, 0.75, JZ - 0.7], [0.07, 1.2, 0.07], CRATE), box([PX + 0.55, 0.75, JZ - 0.7], [0.07, 1.2, 0.07], CRATE),
-              box([PX - 0.55, 0.75, JZ + 0.7], [0.07, 1.2, 0.07], CRATE), box([PX + 0.55, 0.75, JZ + 0.7], [0.07, 1.2, 0.07], CRATE), box([PX, 1.33, JZ - 0.7], [1.17, 0.07, 0.07], CRATE), box([PX, 1.33, JZ + 0.7], [1.17, 0.07, 0.07], CRATE)]
+    rack = [box([PX, 0.08, JZ], [1.2, 0.16, 1.5], PALLET), box([PX - 0.55, 0.75, JZ - 0.7], [0.07, 1.2, 0.07], CRATE), box([PX + 0.55, 0.75, JZ - 0.7], [0.07, 1.2, 0.07], CRATE),
+            box([PX - 0.55, 0.75, JZ + 0.7], [0.07, 1.2, 0.07], CRATE), box([PX + 0.55, 0.75, JZ + 0.7], [0.07, 1.2, 0.07], CRATE), box([PX, 1.33, JZ - 0.7], [1.17, 0.07, 0.07], CRATE), box([PX, 1.33, JZ + 0.7], [1.17, 0.07, 0.07], CRATE)]
+    if HEAVY:  # 출하용 철제 적재대(스틸리지). 안에 세워 싣는 완성품은 아래 fill 묶음이 차례로 채운다.
+        parts += tag(rack, "stillage_out")
+        PROPS.append(dict(id="stillage_out", kind="stillage", pos=[PX, 0.0, JZ], size=[1.4, 1.36, 1.7], fill=0))
+    else:
+        parts += rack
     for k in range(6):  # 세워서 싣는 완성품(차례로 찬다)
         name = f"sheet{k}"
         parts.append(box([PX - 0.4 + k * 0.16, 0.72, JZ], [0.05, 1.05, 1.22], SHEET, g=name))
@@ -510,15 +522,24 @@ elif LINE_KIND == "weld":
     for fx in (FX0, FX1):
         fence += [box([fx, 0.7, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 1.35, FZ / 2 - 0.2], [0.05, 0.05, abs(FZ) - 0.4], YELLOW), box([fx, 0.7, -0.4], [0.08, 1.4, 0.08], YELLOW)]
     parts += tag(fence, "fence")
-    PROPS.append(dict(id="fence", kind="fence", h=1.9, segments=[[[FX0, FZ], [FX1, FZ]], [[FX0, FZ], [FX0, -0.4]], [[FX1, FZ], [FX1, -0.4]]]))
+    PROPS.append(dict(id="fence", kind="fence", h=1.25 if HEAVY else 1.9, style="yellow" if HEAVY else "mesh", segments=[[[FX0, FZ], [FX1, FZ]], [[FX0, FZ], [FX0, -0.4]], [[FX1, FZ], [FX1, -0.4]]]))
+    if HEAVY:
+        # 울타리 뒤 부품 적재대 두 줄과 라인 앞 양 끝의 적재대(현장의 빽빽한 느낌). 배경판에서만 보인다.
+        k = 0
+        for bz, xs in ((-3.6, (-8.4, -6.3, -4.3, -0.4, 1.6, 5.7, 7.7)), (-5.6, (-9.4, -7.4, -3.2, -1.2, 0.9, 3.0, 6.6, 8.7)), (-7.4, (-8.0, -5.6, -2.0, 2.2, 4.6, 7.4))):
+            for bx_ in xs:
+                k += 1
+                PROPS.append(dict(id=f"stillage_bg{k}", kind="stillage", pos=[bx_, 0.0, bz], size=[1.7, 1.9 + 0.3 * (k % 3), 1.2], fill=[0.9, 0.55, 0.3, 0.75][k % 4], yaw=[0.0, 0.04, -0.05][k % 3], lite=True))
+        PROPS.append(dict(id="stillage_in", kind="stillage", pos=[-9.0, 0.0, -0.9], size=[1.3, 2.0, 1.6], fill=0.7, yaw=math.pi / 2))
     for cx in (WX[0] - 1.35, WX[2] - 1.35, WX[4] + 1.2):
         parts += [box([cx, 0.6, 1.55], [0.09, 1.2, 0.09], YELLOW), box([cx, 1.0, 1.5], [0.05, 0.3, 0.02], RED, emit=1.0)]
 
     FLOOR = dict(x0=-9.6, x1=9.1, z0=-3.4, z1=2.7)
-    STATIONS = {"overview": dict(label="전체 라인", anchor=[0.0, 1.0, 0.0], target=[0.0, 0.9, -0.1], az=-0.32, el=0.44, radius=25.0)}
+    STATIONS = {"overview": dict(label="전체 라인", anchor=[0.0, 1.0, 0.0], target=[0.0, 0.9, -0.1], az=-0.32, el=0.40 if HEAVY else 0.44, radius=25.0)}
+    EL, RAD = (0.27, 9.4) if HEAVY else (0.38, 10.5)  # 현장 모습에서는 사람 눈높이에 가깝게 낮추어 뒤쪽 적재대와 벽까지 보이게 한다
     for i, (cx, name) in enumerate(zip(WX, WNAME)):
-        STATIONS[name] = dict(label=name, anchor=[cx, 1.55, RZ + 0.75], target=[cx + (0.25 if i % 2 else -0.25), 1.0, -0.2], az=0.36 if i % 2 else -0.4, el=0.38, radius=10.5)
-    STATIONS["pallet"] = dict(label="언로딩·적재", anchor=[UX + 0.6, 1.5, JZ], target=[UX + 0.6, 0.9, 0.0], az=0.5, el=0.42, radius=11.5)
+        STATIONS[name] = dict(label=name, anchor=[cx, 1.9 if HEAVY else 1.55, RZ + 0.75], target=[cx + (0.25 if i % 2 else -0.25), 1.15 if HEAVY else 1.0, -0.2], az=(-0.36 if i % 2 else 0.34) if HEAVY else (0.36 if i % 2 else -0.4), el=EL, radius=RAD)
+    STATIONS["pallet"] = dict(label="언로딩·적재", anchor=[UX + 0.6, 1.9 if HEAVY else 1.5, JZ], target=[UX + 0.6, 1.1 if HEAVY else 0.9, 0.0], az=0.5, el=0.3 if HEAVY else 0.42, radius=10.6 if HEAVY else 11.5)
     STATIONS["panel"] = dict(label="제어반", anchor=[WX[1] - 1.35, 2.0, -2.75], target=[WX[1] - 1.35, 1.0, -1.6], az=-0.15, el=0.40, radius=10.0)
 else:
     sys.exit(f'알 수 없는 라인 모형: {LINE_KIND} (쓸 수 있는 모형: inspect · assembly · weld)')
@@ -598,7 +619,7 @@ def sec_footage(t0, sec):
     windows.append(dict(t0=t0, t1=t1))
     tc = t0
     for c in sec["clips"]:
-        clips_out.append(dict(file=c["file"], start=c["start"], dur=c["dur"], t0=round(tc, 3), **WIN))
+        clips_out.append(dict(file=c["file"], start=c["start"], dur=c["dur"], t0=round(tc, 3), **({"crop": c["crop"]} if c.get("crop") else {}), **WIN))
         if c.get("label"):
             lw = width(c["label"], 20, True) + 0.035
             rect(tc + 0.15, tc + c["dur"], WIN["x"], 0.772, lw, 0.05, tag_color, radius=16, anim="left")
@@ -896,7 +917,7 @@ spec = dict(
     sections=sections, elements=E, clips=clips_out, window=WIN,
     side_view=dict(center_y=0.435, span=19.5, origin_x=-0.4, show=side_show),
     view3d=dict(mode=C.get("python_view", "3d"), alpha=ALPHA_KEYS, clip=[[s["t0"], s["t1"], s["top"]] for s in SHOW3D if s["alpha"] > 0 and s["top"] > 0], camera=CAM_KEYS, callouts=CALLOUTS, markers=MARKERS, floor=FLOOR, fov=30),
-    line3d=dict(parts=parts, groups=groups, props=PROPS, camera=dict(target=[-0.4, 1.0, 0], radius=19.0, height=7.4, fov=30, sweep=[-0.55, 0.55])),
+    line3d=dict(parts=parts, groups=groups, props=PROPS, look=LOOK3D, camera=dict(target=[-0.4, 1.0, 0], radius=19.0, height=7.4, fov=30, sweep=[-0.55, 0.55])),
     narration=sorted(NARRATION, key=lambda n: n["t0"]),
     missing_glyphs=check_glyphs(),
     # 엔진마다 글자 크기 단위가 달라, 기준 문구의 폭(글자 크기 1에 대한 비율)을 함께 넘겨 맞추게 한다.
